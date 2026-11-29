@@ -64,6 +64,10 @@ public class PowerSettings {
             case RIFT -> of(15, 0, 8, 0, 0, 12, 30, 0, 0);
             // Mirage: 4s invisible + Speed II, decoys left behind. Ultimate: 8s, everyone within 15 gets nausea.
             case ILLUSION -> of(25, 4, 0, 0, 0, 8, 15, 0, 0);
+            // ENHANCER. Enhance: held weapon hits +50% (ability strength 0.5) for 12s.
+            //   Overforge: 15s, EVERY weapon and arrow hit +100% (ultimate strength 1.0), splash to enemies within 3 (ultimate radius),
+            //   shields get knocked down, plus Strength, Haste and Resistance.
+            case ENHANCER -> of(20, 12, 0, 0, 0.5, 15, 3, 0, 1.0);
             // GOJO. Slot 1 Lapse Blue: orb lives 3s, pulls everything within 12, 3 damage per pulse (every 0.25s), pull 1.1.
             //   Ultimate Hollow Purple: 2.5s charge, beam range 90, beam radius 3, 70 damage.
             //   Slot 2 Reversal Red: range 35, 18 damage, knockback 2.4, blast radius 6 (extra).

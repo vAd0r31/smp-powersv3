@@ -25,7 +25,9 @@ public enum Power {
     ILLUSION("Illusion", 0xB8A0FF, false, "Mirage", "Mass Illusion"),
     // Secret powers: never rolled or rerolled, only given with /power set or the admin GUI.
     GOJO("Gojo", 0x6FB7FF, false, "Lapse Blue", "Hollow Purple"),
-    SUKUNA("Sukuna", 0xD01030, false, "Dismantle", "Divine Flame");
+    SUKUNA("Sukuna", 0xD01030, false, "Dismantle", "Divine Flame"),
+    // Added last so the existing icon numbers do not move. Rolls normally like the other 19.
+    ENHANCER("Enhancer", 0xFF9A3C, false, "Enhance", "Overforge");
 
     public final String display;
     public final int color;

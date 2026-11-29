@@ -468,6 +468,13 @@ final class Fx {
                 expandingRing(l, "SCULK_SOUL", pos.add(0, 0.3, 0), r, 7, 40);
                 expandingRing(l, "ELECTRIC_SPARK", pos.add(0, 1.2, 0), r * 0.7, 6, 24);
             }
+            case ENHANCER -> {
+                sound(l, pos, "minecraft:block.anvil.use", 1.2f, 1.4f);
+                sound(l, pos, "minecraft:item.trident.thunder", 0.6f, 1.8f);
+                p(l, "LAVA", chest, 14, 0.4, 0.6, 0.4, 0.1);
+                p(l, "ENCHANTED_HIT", chest.add(look.scale(0.8)), 40, 0.5, 0.6, 0.5, 0.3);
+                ring(l, "CRIT", pos.add(0, 0.2, 0), 1.2, 20);
+            }
             case GRAVITY -> gravityPull(p, s.abilityRadius);
             case RIFT -> sound(l, pos, "minecraft:entity.enderman.teleport", 1.0f, 1.6f);
             case ILLUSION -> {
@@ -558,6 +565,17 @@ final class Fx {
         column(l, "SOUL_FIRE_FLAME", pos, 0.4, e.getBbHeight() + 1.5, 20);
         p(l, "SOUL", pos.add(0, 1, 0), 20, 0.4, 0.8, 0.4, 0.05);
         p(l, "SCULK_SOUL", pos.add(0, 1, 0), 12, 0.3, 0.6, 0.3, 0.05);
+    }
+
+    /** A boosted weapon hit lands. */
+    static void enhancedHit(LivingEntity e, boolean ult) {
+        if (!on()) return;
+        ServerLevel l = Compat.level(e);
+        Vec3 c = e.position().add(0, e.getBbHeight() / 2, 0);
+        p(l, "ENCHANTED_HIT", c, ult ? 30 : 14, 0.4, 0.5, 0.4, 0.3);
+        p(l, "CRIT", c, ult ? 20 : 8, 0.4, 0.5, 0.4, 0.4);
+        if (ult) p(l, "LAVA", c, 6, 0.3, 0.4, 0.3, 0);
+        sound(l, c, "minecraft:block.anvil.land", ult ? 0.7f : 0.4f, ult ? 1.6f : 1.9f);
     }
 
     static void echoPulse(ServerPlayer p, double radius) {
@@ -718,6 +736,7 @@ final class Fx {
             case GRAVITY -> "minecraft:obsidian";
             case RIFT -> "minecraft:blue_stained_glass";
             case ILLUSION -> "minecraft:light_gray_stained_glass";
+            case ENHANCER -> "minecraft:orange_stained_glass";
             case GOJO -> "minecraft:light_blue_stained_glass";
             case SUKUNA -> "minecraft:red_stained_glass";
         };
@@ -744,6 +763,7 @@ final class Fx {
             case GRAVITY -> "REVERSE_PORTAL";
             case RIFT -> "PORTAL";
             case ILLUSION -> "ENCHANT";
+            case ENHANCER -> "ENCHANTED_HIT";
             case GOJO -> "SOUL_FIRE_FLAME";
             case SUKUNA -> "FLAME";
         };
@@ -770,6 +790,7 @@ final class Fx {
             case GRAVITY -> "minecraft:entity.enderman.teleport";
             case RIFT -> "minecraft:entity.enderman.teleport";
             case ILLUSION -> "minecraft:entity.illusioner.cast_spell";
+            case ENHANCER -> "minecraft:block.anvil.use";
             case GOJO -> "minecraft:block.beacon.activate";
             case SUKUNA -> "minecraft:entity.wither.spawn";
         };

@@ -148,10 +148,51 @@ final class PowerEngine {
         d.power = power.id();
         d.charge = 0;
         d.abilityReadyAt = 0;
+        d.tideUltimate = null;
+        enhanced.remove(p.getUUID());
         if (d.slotReadyAt != null) java.util.Arrays.fill(d.slotReadyAt, 0L);
         ultimates.remove(p.getUUID());
         Jujutsu.clearAndRestore(p);
+        removeTridentBoost(p);
         store.save();
+        if (power == Power.TIDE) Fx.later(40, () -> {
+            if (p.isRemoved() || powerOf(p) != Power.TIDE || data(p).tideUltimate != null) return;
+            AdminGui.openTideChoice(p);
+        });
+    }
+
+    // ---------- Tide trident mode ----------
+    /** Enhancer: player id -> tick when "Enhance" ends. */
+    static final java.util.Map<UUID, Integer> enhanced = new java.util.HashMap<>();
+
+    static boolean isWeapon(ItemStack st) {
+        if (st == null || st.isEmpty()) return false;
+        String k = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(st.getItem()).toString();
+        return k.endsWith("_sword") || k.endsWith("_axe") || k.endsWith("_spear") || k.endsWith("mace")
+                || k.endsWith("trident") || k.endsWith("bow") || k.endsWith("crossbow");
+    }
+
+    static final java.util.Set<UUID> tridentBoosted = new java.util.HashSet<>();
+
+    static boolean tridentMode(ServerPlayer p) {
+        return "trident".equals(data(p).tideUltimate);
+    }
+
+    static void removeTridentBoost(ServerPlayer p) {
+        if (tridentBoosted.remove(p.getUUID())) {
+            Fx.cmd("attribute " + p.getUUID() + " minecraft:attack_speed modifier remove smppowers:tide_trident");
+        }
+    }
+
+    private static void tridentBoostTick(ServerPlayer p, boolean wantBoost) {
+        UUID id = p.getUUID();
+        boolean has = tridentBoosted.contains(id);
+        if (wantBoost && !has) {
+            Fx.cmd("attribute " + id + " minecraft:attack_speed modifier add smppowers:tide_trident 0.5 add_value");
+            tridentBoosted.add(id);
+        } else if (!wantBoost && has) {
+            removeTridentBoost(p);
+        }
     }
 
     static double cooldownSeconds(Power p, int level) {
@@ -198,6 +239,8 @@ final class PowerEngine {
     static void onLeave(ServerPlayer p) {
         UUID id = p.getUUID();
         ultimates.remove(id);
+        enhanced.remove(id);
+        removeTridentBoost(p);
         venomArmed.remove(id);
         riftLinks.remove(id);
         Jujutsu.clear(id);
@@ -236,6 +279,12 @@ final class PowerEngine {
                 } else {
                     ultimateTick(p, act, t);
                 }
+            }
+
+            {
+                Active ta = ultimates.get(id);
+                boolean want = ta != null && ta.power == Power.TIDE && tridentMode(p) && p.getMainHandItem().is(Items.TRIDENT);
+                if (t % 5 == 0 || want != tridentBoosted.contains(id)) tridentBoostTick(p, want);
             }
 
             int[] slam = slams.get(id);
@@ -280,7 +329,10 @@ final class PowerEngine {
                 Compat.effect(p, MobEffects.DOLPHINS_GRACE, d, 0);
             }
             case EMBER -> Compat.effect(p, MobEffects.FIRE_RESISTANCE, d, 0);
-            case GALE -> Compat.effect(p, MobEffects.JUMP_BOOST, d, 1);
+            case GALE -> {
+                Compat.effect(p, MobEffects.JUMP_BOOST, d, 1);
+                Compat.effect(p, MobEffects.SPEED, d, 0);
+            }
             case STONE -> {
                 if (stillPlayers.contains(p.getUUID())) Compat.effect(p, MobEffects.RESISTANCE, d, 0);
             }
@@ -313,6 +365,11 @@ final class PowerEngine {
                     Vec3 look = p.getLookAngle();
                     Compat.push(p, look.scale(Math.min(1.8, s.ultimateStrength)));
                 }
+            }
+            case ENHANCER -> {
+                Compat.effect(p, MobEffects.STRENGTH, 40, 1);
+                Compat.effect(p, MobEffects.HASTE, 40, 1);
+                Compat.effect(p, MobEffects.RESISTANCE, 40, 0);
             }
             case STONE -> Compat.effect(p, MobEffects.RESISTANCE, 40, 2);
             case SHADE -> {
@@ -432,6 +489,17 @@ final class PowerEngine {
 
     /** Returns false to cancel the damage (immunities). */
     static boolean allowDamage(LivingEntity entity, DamageSource source, float amount) {
+        // Enhancer ultimate: shields are knocked down before they can block
+        if (source.getEntity() instanceof ServerPlayer en && en != entity && entity.isBlocking()) {
+            Active ea = ultimates.get(en.getUUID());
+            if (ea != null && ea.power == Power.ENHANCER) Compat.disableShield(entity);
+        }
+        // Tide trident mode: shields are knocked down before they can block
+        if (source.getEntity() instanceof ServerPlayer att && att != entity && entity.isBlocking()
+                && powerOf(att) == Power.TIDE && tridentMode(att) && ultimates.containsKey(att.getUUID())
+                && att.getMainHandItem().is(Items.TRIDENT)) {
+            Compat.disableShield(entity);
+        }
         if (!(entity instanceof ServerPlayer p)) return true;
         Power power = powerOf(p);
         if (power == null || !enabledFor(p)) return true;
@@ -466,6 +534,18 @@ final class PowerEngine {
     }
 
     static void afterDamage(LivingEntity entity, DamageSource source, float baseDamage, float taken, boolean blocked) {
+        // Tide trident mode: shields stop working and the hit lands like Sharpness V
+        if (source.getEntity() instanceof ServerPlayer ta && !bonusHit && entity != ta && powerOf(ta) == Power.TIDE
+                && enabledFor(ta) && tridentMode(ta) && ultimates.containsKey(ta.getUUID())
+                && ta.getMainHandItem().is(Items.TRIDENT) && !source.is(DamageTypes.MAGIC)) {
+            if (blocked || entity.isBlocking()) Compat.disableShield(entity);
+            bonusHit = true;
+            try {
+                Compat.hurt(entity, ta, 3.0f);
+            } finally {
+                bonusHit = false;
+            }
+        }
         if (taken <= 0) return;
 
         // Taking damage charges the ultimate
@@ -502,6 +582,30 @@ final class PowerEngine {
                 bonusHit = false;
             }
         }
+        // Enhancer: Enhance boosts weapon hits, Overforge boosts every hit and splashes
+        if (power == Power.ENHANCER && !bonusHit) {
+            Active ea = ultimates.get(id);
+            boolean ult = ea != null && ea.power == Power.ENHANCER;
+            Integer en = enhanced.get(id);
+            boolean ab = en != null && en > t && isWeapon(attacker.getMainHandItem());
+            if (ult || ab) {
+                PowerSettings es = config.settings(Power.ENHANCER);
+                double f = ult ? es.ultimateStrength : es.abilityStrength;
+                float extra = Math.min(taken * (float) f, (float) config.maxAbilityDamage);
+                bonusHit = true;
+                try {
+                    if (extra > 0) Compat.hurt(entity, attacker, extra);
+                    if (ult) {
+                        for (LivingEntity o : Abilities.targetsAround(attacker, Compat.level(entity), entity.position(), es.ultimateRadius)) {
+                            if (o != entity) Compat.hurt(o, attacker, Math.max(1f, extra * 0.5f));
+                        }
+                    }
+                } finally {
+                    bonusHit = false;
+                }
+                Fx.enhancedHit(entity, ult);
+            }
+        }
         // Reaper: hits on the marked target do extra damage, double once it is under half health.
         Mark mk = reaperMarks.get(entity.getUUID());
         if (power == Power.REAPER && mk != null && mk.owner.equals(id) && mk.end >= t && !bonusHit) {
@@ -533,6 +637,12 @@ final class PowerEngine {
             vd.charge = Math.max(0, config.chargeAfterDeath);
             if (source.getEntity() instanceof ServerPlayer killer && killer != victim) {
                 playerKill(killer, victim);
+            } else if (config.deathDropsEssence && powerOf(victim) != null && vd.level > 1) {
+                // died to a mob, fall, lava, suicide...: the lost level drops as Imperium Essence for anyone to pick up
+                vd.level--;
+                dropAt(Compat.level(victim), victim.position(), EssenceItems.essence(1));
+                tell(victim, "You died and lost a level. It dropped as Imperium Essence. You are now level " + vd.level + ".",
+                        ChatFormatting.RED);
             }
             store.save();
             return;

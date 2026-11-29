@@ -39,6 +39,7 @@ final class AdminGui {
     interface Page {
         String title();
         void render(Menu m);
+        default boolean controls() { return true; }
     }
 
     private static Page page(String title, Consumer<Menu> r) {
@@ -79,7 +80,7 @@ final class AdminGui {
             }
             for (int c = 0; c < 9; c++) addSlot(new Locked(this, inv, c, 8 + c * 18, 198, -1));
             page.render(this);
-            controls();
+            if (page.controls()) controls();
         }
 
         /** Two buttons on every page that switch what a click does (so no right-click or shift is needed). */
@@ -110,7 +111,7 @@ final class AdminGui {
                 acts[i] = null;
             }
             page.render(this);
-            controls();
+            if (page.controls()) controls();
             resync();
         }
 
@@ -215,6 +216,7 @@ final class AdminGui {
             case GRAVITY -> Items.OBSIDIAN;
             case RIFT -> Items.ENDER_PEARL;
             case ILLUSION -> Items.PHANTOM_MEMBRANE;
+            case ENHANCER -> Items.ANVIL;
             case GOJO -> Items.DIAMOND;
             case SUKUNA -> Items.NETHERITE_SWORD;
         };
@@ -260,6 +262,35 @@ final class AdminGui {
     }
 
     // ================= pages =================
+
+    /** Popup shown to a Tide player to pick the ultimate. Permanent until the power is rerolled. */
+    static void openTideChoice(ServerPlayer p) {
+        open(p, new Page() {
+            @Override public String title() { return "Choose your Tide ultimate"; }
+            @Override public boolean controls() { return false; }
+            @Override public void render(Menu m) {
+                m.put(11, icon(Items.TRIDENT, ChatFormatting.AQUA, "Riptide Surge",
+                        "Right-click a trident to fly forward", "like a riptide, anywhere, no water needed.",
+                        "", "PERMANENT until you reroll."), (v, b, sh) -> pickTide(m, v, "riptide"));
+                m.put(15, icon(Items.DIAMOND_SWORD, ChatFormatting.RED, "Trident Mode",
+                        "Your trident attacks as fast as a sword,", "disables shields and hits like Sharpness V.",
+                        "", "PERMANENT until you reroll."), (v, b, sh) -> pickTide(m, v, "trident"));
+                m.put(31, icon(Items.BOOK, ChatFormatting.YELLOW, "Pick one",
+                        "You can only change this by", "rerolling your power."), null);
+            }
+        });
+    }
+
+    private static void pickTide(Menu m, ServerPlayer v, String mode) {
+        PlayerData d = PowerEngine.data(v);
+        if (d.tideUltimate != null) return;
+        d.tideUltimate = mode;
+        PowerEngine.store.save();
+        PowerEngine.tell(v, "Tide ultimate set: " + ("trident".equals(mode) ? "Trident Mode" : "Riptide Surge")
+                + ". Use /ultimate when charged.", ChatFormatting.AQUA);
+        m.navigated = true;
+        if (PowerEngine.server != null) PowerEngine.server.execute(v::closeContainer);
+    }
 
     static Page mainPage() {
         return page("Powers admin", m -> {

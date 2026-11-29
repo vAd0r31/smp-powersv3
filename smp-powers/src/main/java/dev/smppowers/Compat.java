@@ -27,6 +27,33 @@ final class Compat {
         return (ServerLevel) e.level();
     }
 
+    /** Knocks a raised shield down and puts it on cooldown (5 seconds). Best effort across versions. */
+    static void disableShield(LivingEntity e) {
+        try {
+            e.stopUsingItem();
+        } catch (Throwable ignored) {
+            // ignore
+        }
+        try {
+            for (java.lang.reflect.Method m : e.getClass().getMethods()) {
+                if (!m.getName().equals("disableShield")) continue;
+                if (m.getParameterCount() == 0) {
+                    m.invoke(e);
+                    return;
+                }
+                if (m.getParameterCount() == 1 && m.getParameterTypes()[0] == net.minecraft.world.item.ItemStack.class) {
+                    m.invoke(e, e.getUseItem().isEmpty() ? e.getOffhandItem() : e.getUseItem());
+                    return;
+                }
+            }
+        } catch (Throwable ignored) {
+            // fall through
+        }
+        if (e instanceof net.minecraft.server.level.ServerPlayer sp) {
+            Fx.cmd("effect give " + sp.getUUID() + " minecraft:weakness 1 0 true");
+        }
+    }
+
     /** Damage that counts as a player hit (so kills credit the player). */
     static void hurt(LivingEntity target, ServerPlayer source, float amount) {
         ServerLevel l = level(target);
