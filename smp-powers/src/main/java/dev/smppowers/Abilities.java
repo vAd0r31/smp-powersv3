@@ -55,9 +55,23 @@ final class Abilities {
             double dist = to.length();
             if (dist < 0.5) continue;
             double dot = to.normalize().dot(look);
-            if (dot > 0.96 && dist < bestDist) {
+            if (dot > 0.85 && dist < bestDist) {
                 best = e;
                 bestDist = dist;
+            }
+        }
+        return best;
+    }
+
+    /** Closest enemy within range, no aiming needed. */
+    static LivingEntity nearestTarget(ServerPlayer p, double range) {
+        LivingEntity best = null;
+        double bestDist = Double.MAX_VALUE;
+        for (LivingEntity e : targetsAround(p, Compat.level(p), p.position(), range)) {
+            double d = e.distanceToSqr(p);
+            if (d < bestDist) {
+                best = e;
+                bestDist = d;
             }
         }
         return best;
@@ -155,9 +169,20 @@ final class Abilities {
                 Compat.particles(level, ParticleTypes.FLAME, p.position().add(0, 1, 0), 80, s.abilityRadius * 0.4);
             }
             case GALE -> {
-                Compat.push(p, new Vec3(look.x * 0.3, s.abilityStrength, look.z * 0.3));
+                // Gust Dash: blast everyone nearby away, then shoot forward and up with a speed boost
+                double rad = s.abilityRadius > 0 ? s.abilityRadius : 6;
+                float dmg = PowerEngine.damageFor(s.abilityDamage > 0 ? s.abilityDamage : 3, lvl);
+                for (LivingEntity e : targetsAround(p, level, p.position(), rad)) {
+                    Compat.hurt(e, p, dmg);
+                    Vec3 away = e.position().subtract(p.position()).multiply(1, 0, 1);
+                    away = away.lengthSqr() < 0.01 ? look.multiply(1, 0, 1) : away.normalize();
+                    Compat.push(e, new Vec3(away.x * 1.6, 0.7, away.z * 1.6));
+                }
+                double dash = Math.max(1.0, s.abilityStrength) * 1.4;
+                Compat.push(p, new Vec3(look.x * dash, Math.max(0.5, look.y * dash + 0.45), look.z * dash));
+                Compat.effect(p, MobEffects.SPEED, 20 * 6, 2);
                 PowerEngine.noFall.put(id, t + 200);
-                Compat.particles(level, ParticleTypes.CLOUD, p.position(), 30, 0.5);
+                Compat.particles(level, ParticleTypes.CLOUD, p.position(), 60, rad * 0.4);
             }
             case STONE -> {
                 for (LivingEntity e : targetsAround(p, level, p.position(), s.abilityRadius)) {
@@ -251,6 +276,13 @@ final class Abilities {
                     return false;
                 }
             }
+            case ENHANCER -> {
+                int ticks = secs(s.abilityDuration, lvl);
+                PowerEngine.enhanced.put(id, t + ticks);
+                PowerEngine.tell(p, PowerEngine.isWeapon(p.getMainHandItem())
+                        ? "Weapon enhanced! Your hits hit harder."
+                        : "Enhance is on. Hold a weapon (sword, axe, mace, trident, spear) to use it.", ChatFormatting.GOLD);
+            }
             case ILLUSION -> {
                 int ticks = secs(s.abilityDuration, lvl);
                 Fx.decoys(p);
@@ -321,8 +353,17 @@ final class Abilities {
 
         switch (eff) {
             case TIDE -> {
-                PowerEngine.tell(p, "Riptide surge! Right-click while holding a trident.", ChatFormatting.AQUA);
-                PowerEngine.noFall.put(id, t + duration + 100);
+                if (PowerEngine.data(p).tideUltimate == null) {
+                    AdminGui.openTideChoice(p);
+                    PowerEngine.tell(p, "Pick your Tide ultimate first.", ChatFormatting.AQUA);
+                    return false;
+                }
+                if (PowerEngine.tridentMode(p)) {
+                    PowerEngine.tell(p, "Trident Mode! Hold your trident: sword speed, breaks shields, Sharpness V.", ChatFormatting.AQUA);
+                } else {
+                    PowerEngine.tell(p, "Riptide surge! Right-click while holding a trident.", ChatFormatting.AQUA);
+                    PowerEngine.noFall.put(id, t + duration + 100);
+                }
             }
             case EMBER -> PowerEngine.zones.add(new Zone(id, Zone.Kind.FIRE, level, p.position(), s.ultimateRadius,
                     t + duration, true, PowerEngine.damageFor(s.ultimateDamage, lvl)));
@@ -345,14 +386,29 @@ final class Abilities {
                 }
             }
             case SAND -> {
-                LivingEntity target = lookTarget(p, s.ultimateRadius);
+                double range = s.ultimateRadius > 0 ? s.ultimateRadius : 20;
+                LivingEntity target = lookTarget(p, range);
+                if (target == null) target = nearestTarget(p, range);
                 if (target == null) {
-                    PowerEngine.tell(p, "No target in your sights.", ChatFormatting.GRAY);
+                    PowerEngine.tell(p, "No target nearby.", ChatFormatting.GRAY);
                     return false;
                 }
-                Compat.effect(target, MobEffects.SLOWNESS, duration, 6);
-                Compat.effectNamed(target, duration, 0, "BLINDNESS");
-                Fx.bury(p, target, duration);
+                final LivingEntity victim = target;
+                Compat.effect(victim, MobEffects.SLOWNESS, duration, 9);
+                Compat.effect(victim, MobEffects.MINING_FATIGUE, duration, 4);
+                Compat.effect(victim, MobEffects.WEAKNESS, duration, 2);
+                Compat.effectNamed(victim, duration, 0, "BLINDNESS");
+                Fx.bury(p, victim, duration);
+                // pinned in place, crushed once a second
+                final float tick = PowerEngine.damageFor(s.ultimateDamage > 0 ? s.ultimateDamage : 2, lvl);
+                final Vec3 pin = victim.position();
+                for (int k = 1; k * 20 <= duration; k++) {
+                    Fx.later(k * 20, () -> {
+                        if (!victim.isAlive()) return;
+                        Compat.hurt(victim, p, tick);
+                        Compat.push(victim, new Vec3((pin.x - victim.getX()) * 0.5, 0, (pin.z - victim.getZ()) * 0.5));
+                    });
+                }
             }
             case GRAVITY -> {
                 Vec3 aim = p.getLookAngle();
@@ -376,6 +432,7 @@ final class Abilities {
                 }
                 Compat.effect(p, MobEffects.SPEED, duration, 0);
             }
+            case ENHANCER -> PowerEngine.tell(p, "OVERFORGE! Every weapon and arrow hits harder, splashes and breaks shields.", ChatFormatting.GOLD);
             case GOJO, SUKUNA -> Jujutsu.startUltimate(p, eff, s, lvl);
             default -> { }
         }
@@ -393,6 +450,7 @@ final class Abilities {
     static boolean tideSurge(ServerPlayer p) {
         var act = PowerEngine.ultimates.get(p.getUUID());
         if (act == null || act.power != Power.TIDE) return false;
+        if (PowerEngine.tridentMode(p)) return false; // trident mode throws normally
         int t = PowerEngine.now();
         Integer cd = PowerEngine.tridentCooldown.get(p.getUUID());
         if (cd != null && cd > t) return true; // swallow the click, still on cooldown

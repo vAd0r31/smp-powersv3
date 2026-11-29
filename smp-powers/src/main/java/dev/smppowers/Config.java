@@ -30,6 +30,7 @@ public class Config {
 
     // Kills
     public int antiFarmMinutes = 30;
+    public boolean deathDropsEssence = true;    // dying to anything except a player drops one of your levels as Imperium Essence
     public boolean bossesDropEssence = true;    // Ender Dragon, Wither, Warden
 
     // Balance
