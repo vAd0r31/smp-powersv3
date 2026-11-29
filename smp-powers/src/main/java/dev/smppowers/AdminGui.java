@@ -217,6 +217,7 @@ final class AdminGui {
             case RIFT -> Items.ENDER_PEARL;
             case ILLUSION -> Items.PHANTOM_MEMBRANE;
             case ENHANCER -> Items.ANVIL;
+            case ARMORER -> Items.IRON_SWORD;
             case GOJO -> Items.DIAMOND;
             case SUKUNA -> Items.NETHERITE_SWORD;
         };

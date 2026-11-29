@@ -27,12 +27,37 @@ final class Compat {
         return (ServerLevel) e.level();
     }
 
-    /** Knocks a raised shield down and puts it on cooldown (5 seconds). Best effort across versions. */
+    /** Knocks a raised shield down for 5 seconds (vanilla axe time). */
     static void disableShield(LivingEntity e) {
+        disableShield(e, 100);
+    }
+
+    /** Lowers a raised shield. With ticks > 0 the shield also stays on cooldown that long. Best effort across versions. */
+    static void disableShield(LivingEntity e, int ticks) {
+        net.minecraft.world.item.ItemStack shield = e.getUseItem();
+        if (shield.isEmpty()) shield = e.getOffhandItem();
         try {
             e.stopUsingItem();
         } catch (Throwable ignored) {
             // ignore
+        }
+        if (ticks <= 0) return;
+        try {
+            Object cd = e.getClass().getMethod("getCooldowns").invoke(e);
+            for (java.lang.reflect.Method m : cd.getClass().getMethods()) {
+                if (!m.getName().equals("addCooldown") || m.getParameterCount() != 2 || m.getParameterTypes()[1] != int.class) continue;
+                Class<?> t0 = m.getParameterTypes()[0];
+                if (t0.isAssignableFrom(net.minecraft.world.item.ItemStack.class)) {
+                    m.invoke(cd, shield, ticks);
+                    return;
+                }
+                if (t0 == net.minecraft.world.item.Item.class) {
+                    m.invoke(cd, shield.getItem(), ticks);
+                    return;
+                }
+            }
+        } catch (Throwable ignored) {
+            // fall through to the vanilla way
         }
         try {
             for (java.lang.reflect.Method m : e.getClass().getMethods()) {
@@ -42,15 +67,12 @@ final class Compat {
                     return;
                 }
                 if (m.getParameterCount() == 1 && m.getParameterTypes()[0] == net.minecraft.world.item.ItemStack.class) {
-                    m.invoke(e, e.getUseItem().isEmpty() ? e.getOffhandItem() : e.getUseItem());
+                    m.invoke(e, shield);
                     return;
                 }
             }
         } catch (Throwable ignored) {
-            // fall through
-        }
-        if (e instanceof net.minecraft.server.level.ServerPlayer sp) {
-            Fx.cmd("effect give " + sp.getUUID() + " minecraft:weakness 1 0 true");
+            // nothing else to try
         }
     }
 

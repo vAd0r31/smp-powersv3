@@ -68,6 +68,10 @@ public class PowerSettings {
             //   Overforge: 15s, EVERY weapon and arrow hit +100% (ultimate strength 1.0), splash to enemies within 3 (ultimate radius),
             //   shields get knocked down, plus Strength, Haste and Resistance.
             case ENHANCER -> of(20, 12, 0, 0, 0.5, 15, 3, 0, 1.0);
+            // ARMORER. Sharpen (12s): swords +2 damage (ability damage), axes lock shields 10s (ability strength), arrows pierce shields.
+            //   War Forge (15s): swords +2 damage (ultimate damage) with a faster swing and lock shields 3s (ultimate radius = seconds),
+            //   axes swing at sword speed and lock shields 10s, bows and crossbows pierce shields and do +30% damage (ultimate strength).
+            case ARMORER -> of(20, 12, 0, 2, 10, 15, 3, 2, 0.3);
             // GOJO. Slot 1 Lapse Blue: orb lives 3s, pulls everything within 12, 3 damage per pulse (every 0.25s), pull 1.1.
             //   Ultimate Hollow Purple: 2.5s charge, beam range 90, beam radius 3, 70 damage.
             //   Slot 2 Reversal Red: range 35, 18 damage, knockback 2.4, blast radius 6 (extra).

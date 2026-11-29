@@ -27,7 +27,8 @@ public enum Power {
     GOJO("Gojo", 0x6FB7FF, false, "Lapse Blue", "Hollow Purple"),
     SUKUNA("Sukuna", 0xD01030, false, "Dismantle", "Divine Flame"),
     // Added last so the existing icon numbers do not move. Rolls normally like the other 19.
-    ENHANCER("Enhancer", 0xFF9A3C, false, "Enhance", "Overforge");
+    ENHANCER("Enhancer", 0xFF9A3C, false, "Enhance", "Overforge"),
+    ARMORER("Armorer", 0xB8C4D6, false, "Sharpen", "War Forge");
 
     public final String display;
     public final int color;

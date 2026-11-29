@@ -150,6 +150,7 @@ final class PowerEngine {
         d.abilityReadyAt = 0;
         d.tideUltimate = null;
         enhanced.remove(p.getUUID());
+        removeEnhSpeed(p);
         if (d.slotReadyAt != null) java.util.Arrays.fill(d.slotReadyAt, 0L);
         ultimates.remove(p.getUUID());
         Jujutsu.clearAndRestore(p);
@@ -166,10 +167,60 @@ final class PowerEngine {
     static final java.util.Map<UUID, Integer> enhanced = new java.util.HashMap<>();
 
     static boolean isWeapon(ItemStack st) {
+        return weaponKind(st) != 0;
+    }
+
+    /** Enhancer: any melee or ranged weapon. */
+    static boolean isAnyWeapon(ItemStack st) {
         if (st == null || st.isEmpty()) return false;
         String k = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(st.getItem()).toString();
         return k.endsWith("_sword") || k.endsWith("_axe") || k.endsWith("_spear") || k.endsWith("mace")
                 || k.endsWith("trident") || k.endsWith("bow") || k.endsWith("crossbow");
+    }
+
+    /** 1 = sword, 2 = axe, 3 = bow or crossbow, 0 = anything else. */
+    static int weaponKind(ItemStack st) {
+        if (st == null || st.isEmpty()) return 0;
+        String k = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(st.getItem()).toString();
+        if (k.endsWith("_sword")) return 1;
+        if (k.endsWith("_axe")) return 2;
+        if (k.endsWith(":bow") || k.endsWith(":crossbow")) return 3;
+        return 0;
+    }
+
+    /** 0 = no Enhancer boost, 1 = Enhance (ability) running, 2 = Overforge (ultimate) running. */
+    static int enhMode(ServerPlayer p) {
+        if (powerOf(p) != Power.ARMORER) return 0;
+        Active a = ultimates.get(p.getUUID());
+        if (a != null && a.power == Power.ARMORER) return 2;
+        Integer e = enhanced.get(p.getUUID());
+        return e != null && e > now() ? 1 : 0;
+    }
+
+    /** Overforge gives swords and axes a faster swing (sword speed). id -> weapon kind currently boosted. */
+    static final java.util.Map<UUID, Integer> enhSpeed = new java.util.HashMap<>();
+    private static final String ENH_ATTR = " minecraft:attack_speed modifier ";
+
+    private static void enhSpeedTick(ServerPlayer p) {
+        UUID id = p.getUUID();
+        int want = enhMode(p) == 2 ? weaponKind(p.getMainHandItem()) : 0;
+        if (want != 1 && want != 2) want = 0;
+        int have = enhSpeed.getOrDefault(id, 0);
+        if (want == have) return;
+        if (have != 0) {
+            Fx.cmd("attribute " + id + ENH_ATTR + "remove smppowers:enhancer_speed");
+            enhSpeed.remove(id);
+        }
+        if (want != 0) {
+            Fx.cmd("attribute " + id + ENH_ATTR + "add smppowers:enhancer_speed " + (want == 1 ? "0.6" : "0.7") + " add_value");
+            enhSpeed.put(id, want);
+        }
+    }
+
+    static void removeEnhSpeed(ServerPlayer p) {
+        if (enhSpeed.remove(p.getUUID()) != null) {
+            Fx.cmd("attribute " + p.getUUID() + ENH_ATTR + "remove smppowers:enhancer_speed");
+        }
     }
 
     static final java.util.Set<UUID> tridentBoosted = new java.util.HashSet<>();
@@ -227,6 +278,9 @@ final class PowerEngine {
     // ---------- join / leave ----------
 
     static void onJoin(ServerPlayer p) {
+        // leftovers from a server stop in the middle of a boost
+        Fx.cmd("attribute " + p.getUUID() + ENH_ATTR + "remove smppowers:enhancer_speed");
+        Fx.cmd("attribute " + p.getUUID() + ENH_ATTR + "remove smppowers:tide_trident");
         PlayerData d = data(p);
         if (Power.byId(d.power) == null) {
             Power chosen = randomPower(null);
@@ -240,6 +294,7 @@ final class PowerEngine {
         UUID id = p.getUUID();
         ultimates.remove(id);
         enhanced.remove(id);
+        removeEnhSpeed(p);
         removeTridentBoost(p);
         venomArmed.remove(id);
         riftLinks.remove(id);
@@ -286,6 +341,8 @@ final class PowerEngine {
                 boolean want = ta != null && ta.power == Power.TIDE && tridentMode(p) && p.getMainHandItem().is(Items.TRIDENT);
                 if (t % 5 == 0 || want != tridentBoosted.contains(id)) tridentBoostTick(p, want);
             }
+
+            enhSpeedTick(p);
 
             int[] slam = slams.get(id);
             if (slam != null) Abilities.slamTick(p, power, slam, t);
@@ -490,9 +547,23 @@ final class PowerEngine {
     /** Returns false to cancel the damage (immunities). */
     static boolean allowDamage(LivingEntity entity, DamageSource source, float amount) {
         // Enhancer ultimate: shields are knocked down before they can block
+        if (source.getEntity() instanceof ServerPlayer ee && ee != entity && entity.isBlocking()) {
+            Active ea0 = ultimates.get(ee.getUUID());
+            if (ea0 != null && ea0.power == Power.ENHANCER) Compat.disableShield(entity);
+        }
+        // Armorer: axes lock shields for 10s, Overforge swords for 3s, arrows pierce shields
         if (source.getEntity() instanceof ServerPlayer en && en != entity && entity.isBlocking()) {
-            Active ea = ultimates.get(en.getUUID());
-            if (ea != null && ea.power == Power.ENHANCER) Compat.disableShield(entity);
+            int mode = enhMode(en);
+            if (mode > 0 && enabledFor(en)) {
+                PowerSettings es = config.settings(Power.ARMORER);
+                if (source.getDirectEntity() == en) {
+                    int kind = weaponKind(en.getMainHandItem());
+                    if (kind == 2) Compat.disableShield(entity, (int) ((es.abilityStrength > 0 ? es.abilityStrength : 10) * 20));
+                    else if (kind == 1 && mode == 2) Compat.disableShield(entity, (int) ((es.ultimateRadius > 0 ? es.ultimateRadius : 3) * 20));
+                } else if (source.is(DamageTypeTags.IS_PROJECTILE)) {
+                    Compat.disableShield(entity, 0); // lowers the shield for this hit so the arrow goes through
+                }
+            }
         }
         // Tide trident mode: shields are knocked down before they can block
         if (source.getEntity() instanceof ServerPlayer att && att != entity && entity.isBlocking()
@@ -587,7 +658,7 @@ final class PowerEngine {
             Active ea = ultimates.get(id);
             boolean ult = ea != null && ea.power == Power.ENHANCER;
             Integer en = enhanced.get(id);
-            boolean ab = en != null && en > t && isWeapon(attacker.getMainHandItem());
+            boolean ab = en != null && en > t && isAnyWeapon(attacker.getMainHandItem());
             if (ult || ab) {
                 PowerSettings es = config.settings(Power.ENHANCER);
                 double f = ult ? es.ultimateStrength : es.abilityStrength;
@@ -604,6 +675,31 @@ final class PowerEngine {
                     bonusHit = false;
                 }
                 Fx.enhancedHit(entity, ult);
+            }
+        }
+        // Armorer: Sharpen = swords hit a bit harder. Overforge = swords too, plus arrows do more damage.
+        if (power == Power.ARMORER && !bonusHit) {
+            int mode = enhMode(attacker);
+            if (mode > 0) {
+                PowerSettings es = config.settings(Power.ARMORER);
+                boolean melee = source.getDirectEntity() == attacker;
+                float extra = 0f;
+                if (melee && weaponKind(attacker.getMainHandItem()) == 1) {
+                    double v = mode == 2 ? es.ultimateDamage : es.abilityDamage;
+                    extra = (float) (v > 0 ? v : 2);
+                } else if (mode == 2 && !melee && source.is(DamageTypeTags.IS_PROJECTILE)) {
+                    extra = taken * (float) (es.ultimateStrength > 0 ? es.ultimateStrength : 0.3);
+                }
+                extra = Math.min(extra, (float) config.maxAbilityDamage);
+                if (extra > 0) {
+                    bonusHit = true;
+                    try {
+                        Compat.hurt(entity, attacker, extra);
+                    } finally {
+                        bonusHit = false;
+                    }
+                    Fx.enhancedHit(entity, mode == 2);
+                }
             }
         }
         // Reaper: hits on the marked target do extra damage, double once it is under half health.

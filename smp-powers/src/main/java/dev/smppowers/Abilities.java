@@ -279,9 +279,16 @@ final class Abilities {
             case ENHANCER -> {
                 int ticks = secs(s.abilityDuration, lvl);
                 PowerEngine.enhanced.put(id, t + ticks);
-                PowerEngine.tell(p, PowerEngine.isWeapon(p.getMainHandItem())
+                PowerEngine.tell(p, PowerEngine.isAnyWeapon(p.getMainHandItem())
                         ? "Weapon enhanced! Your hits hit harder."
                         : "Enhance is on. Hold a weapon (sword, axe, mace, trident, spear) to use it.", ChatFormatting.GOLD);
+            }
+            case ARMORER -> {
+                int ticks = secs(s.abilityDuration, lvl);
+                PowerEngine.enhanced.put(id, t + ticks);
+                PowerEngine.tell(p, PowerEngine.isWeapon(p.getMainHandItem())
+                        ? "Sharpened! Swords hit harder, axes lock shields for 10s, arrows pierce shields."
+                        : "Sharpen is on. Hold a sword, axe, bow or crossbow.", ChatFormatting.GRAY);
             }
             case ILLUSION -> {
                 int ticks = secs(s.abilityDuration, lvl);
@@ -433,6 +440,7 @@ final class Abilities {
                 Compat.effect(p, MobEffects.SPEED, duration, 0);
             }
             case ENHANCER -> PowerEngine.tell(p, "OVERFORGE! Every weapon and arrow hits harder, splashes and breaks shields.", ChatFormatting.GOLD);
+            case ARMORER -> PowerEngine.tell(p, "WAR FORGE! Faster swords and axes, shields break, arrows pierce and hit harder.", ChatFormatting.GRAY);
             case GOJO, SUKUNA -> Jujutsu.startUltimate(p, eff, s, lvl);
             default -> { }
         }

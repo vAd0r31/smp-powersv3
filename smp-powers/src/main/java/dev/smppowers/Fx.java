@@ -468,6 +468,12 @@ final class Fx {
                 expandingRing(l, "SCULK_SOUL", pos.add(0, 0.3, 0), r, 7, 40);
                 expandingRing(l, "ELECTRIC_SPARK", pos.add(0, 1.2, 0), r * 0.7, 6, 24);
             }
+            case ARMORER -> {
+                sound(l, pos, "minecraft:item.armor.equip_iron", 1.2f, 0.8f);
+                sound(l, pos, "minecraft:block.grindstone.use", 1.0f, 1.2f);
+                p(l, "CRIT", chest.add(look.scale(0.8)), 40, 0.5, 0.6, 0.5, 0.4);
+                ring(l, "ENCHANTED_HIT", pos.add(0, 0.2, 0), 1.2, 20);
+            }
             case ENHANCER -> {
                 sound(l, pos, "minecraft:block.anvil.use", 1.2f, 1.4f);
                 sound(l, pos, "minecraft:item.trident.thunder", 0.6f, 1.8f);
@@ -737,6 +743,7 @@ final class Fx {
             case RIFT -> "minecraft:blue_stained_glass";
             case ILLUSION -> "minecraft:light_gray_stained_glass";
             case ENHANCER -> "minecraft:orange_stained_glass";
+            case ARMORER -> "minecraft:light_gray_stained_glass";
             case GOJO -> "minecraft:light_blue_stained_glass";
             case SUKUNA -> "minecraft:red_stained_glass";
         };
@@ -764,6 +771,7 @@ final class Fx {
             case RIFT -> "PORTAL";
             case ILLUSION -> "ENCHANT";
             case ENHANCER -> "ENCHANTED_HIT";
+            case ARMORER -> "CRIT";
             case GOJO -> "SOUL_FIRE_FLAME";
             case SUKUNA -> "FLAME";
         };
@@ -791,6 +799,7 @@ final class Fx {
             case RIFT -> "minecraft:entity.enderman.teleport";
             case ILLUSION -> "minecraft:entity.illusioner.cast_spell";
             case ENHANCER -> "minecraft:block.anvil.use";
+            case ARMORER -> "minecraft:item.armor.equip_iron";
             case GOJO -> "minecraft:block.beacon.activate";
             case SUKUNA -> "minecraft:entity.wither.spawn";
         };
