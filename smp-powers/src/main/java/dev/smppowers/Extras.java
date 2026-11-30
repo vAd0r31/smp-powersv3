@@ -318,8 +318,8 @@ final class Extras {
         int max = (int) Math.max(1, s.abilityStrength > 0 ? s.abilityStrength : 3);
         traps.add(new Trap(p.getUUID(), l, spot, now + life, rad, dmg, false));
         limitTraps(p.getUUID(), max);
-        Fx.trapSet(l, spot);
-        PowerEngine.tell(p, "Trap set. It stays hidden until someone steps on it.", ChatFormatting.GREEN);
+        Fx.trapSet(p, l, spot);
+        PowerEngine.tell(p, "Trap set. Only you can see it.", ChatFormatting.GREEN);
         return true;
     }
 
@@ -336,7 +336,7 @@ final class Extras {
             v = new Vec3(v.x, Fx.groundY(l, v), v.z);
             traps.add(new Trap(p.getUUID(), l, v, now + life, 2.2, dmg, true));
             final Vec3 at = v;
-            Fx.later(i, () -> Fx.trapSet(l, at));
+            Fx.later(i, () -> Fx.trapSet(p, l, at));
         }
         PowerEngine.tell(p, "The whole area is trapped.", ChatFormatting.GREEN);
         return true;
@@ -442,7 +442,7 @@ final class Extras {
                     it.remove();
                     continue;
                 }
-                if (t % 40 == 0) Fx.p(tr.level, "ENCHANT", tr.pos.add(0, 0.15, 0), 1, 0.3, 0.02, 0.3, 0);
+                if (t % 12 == 0 && Compat.level(owner) == tr.level) Fx.trapMark(owner, tr.level, tr.pos, tr.radius);
                 List<LivingEntity> hit = Abilities.targetsAround(owner, tr.level, tr.pos, tr.radius);
                 LivingEntity victim = null;
                 for (LivingEntity e : hit) {

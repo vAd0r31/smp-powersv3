@@ -171,6 +171,29 @@ final class Fx {
         if (o != null) l.sendParticles(o, x, y, z, count, dx, dy, dz, speed);
     }
 
+    /** Particles that only one player can see. Falls back to showing nothing. */
+    private static java.lang.reflect.Method ownerSend;
+    private static boolean ownerSendTried;
+
+    static void pTo(ServerPlayer to, ServerLevel l, String name, Vec3 v, int count, double dx, double dy, double dz, double speed) {
+        ParticleOptions o = pt(name);
+        if (o == null || to == null) return;
+        try {
+            if (!ownerSendTried) {
+                ownerSendTried = true;
+                for (java.lang.reflect.Method m : ServerLevel.class.getMethods()) {
+                    if (m.getName().equals("sendParticles") && m.getParameterCount() == 11
+                            && m.getParameterTypes()[0] == ServerPlayer.class) {
+                        ownerSend = m;
+                        break;
+                    }
+                }
+            }
+            if (ownerSend != null) ownerSend.invoke(l, to, o, true, v.x, v.y, v.z, count, dx, dy, dz, speed);
+        } catch (Throwable ignored) {
+        }
+    }
+
     static void p(ServerLevel l, String name, Vec3 v, int count, double dx, double dy, double dz, double speed) {
         p(l, name, v.x, v.y, v.z, count, dx, dy, dz, speed);
     }
@@ -916,16 +939,27 @@ final class Fx {
         }
     }
 
-    static void trapSet(ServerLevel l, Vec3 pos) {
+    /** Only the owner sees the trap. Nothing is shown to anyone else. */
+    static void trapSet(ServerPlayer owner, ServerLevel l, Vec3 pos) {
         final Vec3 g = pos.add(0, 0.1, 0);
-        sound(l, pos, "minecraft:block.tripwire.attach", 0.7f, 1.4f);
         for (int k = 0; k < 6; k++) {
             final int kk = k;
             later(kk, () -> {
-                ring(l, "ENCHANT", g, 1.0 + kk * 0.1, 14);
-                p(l, "SMALL_FLAME", g, 1, 0.8, 0.02, 0.8, 0);
+                for (int i = 0; i < 14; i++) {
+                    double a = i * Math.PI * 2 / 14, r = 1.0 + kk * 0.1;
+                    pTo(owner, l, "ENCHANT", g.add(Math.cos(a) * r, 0, Math.sin(a) * r), 1, 0, 0, 0, 0);
+                }
             });
         }
+    }
+
+    static void trapMark(ServerPlayer owner, ServerLevel l, Vec3 pos, double radius) {
+        final Vec3 g = pos.add(0, 0.15, 0);
+        for (int i = 0; i < 8; i++) {
+            double a = i * Math.PI * 2 / 8;
+            pTo(owner, l, "ENCHANT", g.add(Math.cos(a) * radius * 0.6, 0, Math.sin(a) * radius * 0.6), 1, 0, 0.05, 0, 0);
+        }
+        pTo(owner, l, "SMALL_FLAME", g, 1, 0.1, 0, 0.1, 0);
     }
 
     static void trapTrigger(ServerLevel l, Vec3 pos, int type, boolean big) {
