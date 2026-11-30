@@ -89,6 +89,20 @@ final class Fx {
                 return false;
             });
         }
+        // Enhancer / Armorer: sparks on the weapon hand while the ability is running
+        if (t % 4 == 0 && !PowerEngine.enhanced.isEmpty()) {
+            for (Map.Entry<UUID, Integer> en : new ArrayList<>(PowerEngine.enhanced.entrySet())) {
+                if (en.getValue() <= t) continue;
+                ServerPlayer p = s.getPlayerList().getPlayer(en.getKey());
+                if (p == null) continue;
+                ServerLevel l = Compat.level(p);
+                Vec3 hand = p.position().add(0, 1.1, 0).add(p.getLookAngle().scale(0.6));
+                boolean arm = PowerEngine.powerOf(p) == Power.ARMORER;
+                p(l, arm ? "CRIT" : "FLAME", hand, 2, 0.12, 0.2, 0.12, 0.02);
+                p(l, arm ? "END_ROD" : "LAVA", hand, 1, 0.1, 0.15, 0.1, 0);
+                if (t % 16 == 0) ring(l, arm ? "ENCHANTED_HIT" : "SMALL_FLAME", p.position().add(0, 0.1, 0), 0.9, 12);
+            }
+        }
         // armed venom / life siphon glow
         if (t % 4 == 0) {
             for (UUID id : new ArrayList<>(PowerEngine.venomArmed.keySet())) {
@@ -469,17 +483,66 @@ final class Fx {
                 expandingRing(l, "ELECTRIC_SPARK", pos.add(0, 1.2, 0), r * 0.7, 6, 24);
             }
             case ARMORER -> {
-                sound(l, pos, "minecraft:item.armor.equip_iron", 1.2f, 0.8f);
-                sound(l, pos, "minecraft:block.grindstone.use", 1.0f, 1.2f);
+                final Vec3 g = pos.add(0, 0.15, 0);
+                sound(l, pos, "minecraft:item.armor.equip_iron", 1.4f, 0.8f);
+                sound(l, pos, "minecraft:block.grindstone.use", 1.2f, 1.1f);
+                sound(l, pos, "minecraft:block.anvil.use", 0.8f, 1.5f);
+                sound(l, pos, "minecraft:item.trident.return", 1.0f, 1.8f);
+                // ground sigil: a shield ring with two crossed swords
+                for (int k = 0; k < 8; k++) {
+                    final int kk = k;
+                    later(kk, () -> {
+                        ring(l, "CRIT", g, 1.0 + kk * 0.22, 20 + kk * 3);
+                        double e = 0.35 * (kk + 1);
+                        line(l, "END_ROD", g.add(-e, 0, -e), g.add(e, 0, e), 6);
+                        line(l, "END_ROD", g.add(-e, 0, e), g.add(e, 0, -e), 6);
+                    });
+                }
+                ring(l, "ENCHANTED_HIT", g, 2.9, 36);
+                // eight blades rise out of the ground and spin away
+                for (int i = 0; i < 8; i++) {
+                    double a = i * Math.PI / 4;
+                    Vec3 b = g.add(Math.cos(a) * 1.7, 0, Math.sin(a) * 1.7);
+                    String id = spawn(l, b, "minecraft:iron_block", 0.1, 0.9, 0.1, -0.05, -0.9, -0.05, true);
+                    morph(id, 1, 6, 0.1, 0.9, 0.1, -0.05, 0.4, -0.05, quat());
+                    morph(id, 8, 10, 0.1, 0.9, 0.1, -0.05 - Math.cos(a) * 0.6, 2.6, -0.05 - Math.sin(a) * 0.6, quat());
+                    morph(id, 19, 5, 0.02, 0.02, 0.02, -Math.cos(a) * 1.0, 3.4, -Math.sin(a) * 1.0, quat());
+                    kill(id, 25);
+                }
                 p(l, "CRIT", chest.add(look.scale(0.8)), 40, 0.5, 0.6, 0.5, 0.4);
-                ring(l, "ENCHANTED_HIT", pos.add(0, 0.2, 0), 1.2, 20);
+                p(l, "FIREWORK", chest, 14, 0.5, 0.6, 0.5, 0.2);
+                spiral(l, "ENCHANTED_HIT", pos, 0.9, 2.6, 3, 24, 0);
             }
             case ENHANCER -> {
-                sound(l, pos, "minecraft:block.anvil.use", 1.2f, 1.4f);
-                sound(l, pos, "minecraft:item.trident.thunder", 0.6f, 1.8f);
-                p(l, "LAVA", chest, 14, 0.4, 0.6, 0.4, 0.1);
+                final Vec3 g = pos.add(0, 0.15, 0);
+                sound(l, pos, "minecraft:block.anvil.use", 1.4f, 1.3f);
+                sound(l, pos, "minecraft:item.trident.thunder", 0.7f, 1.8f);
+                sound(l, pos, "minecraft:block.smithing_table.use", 1.0f, 0.9f);
+                p(l, "LAVA", chest, 20, 0.5, 0.7, 0.5, 0.1);
                 p(l, "ENCHANTED_HIT", chest.add(look.scale(0.8)), 40, 0.5, 0.6, 0.5, 0.3);
-                ring(l, "CRIT", pos.add(0, 0.2, 0), 1.2, 20);
+                expandingRing(l, "FLAME", g, 3.2, 6, 30);
+                ring(l, "CRIT", g, 1.2, 20);
+                pillar(l, g, "minecraft:orange_stained_glass", 0.45, 5, 3, 6, true);
+                debris(l, g, "minecraft:copper_block", 8, 2.2, 3, 0.3, true);
+                spiral(l, "FLAME", pos, 0.9, 2.4, 3, 20, 0);
+            }
+            case METEOR -> {
+                sound(l, pos, "minecraft:entity.blaze.shoot", 1.3f, 0.6f);
+                p(l, "FLAME", chest, 30, 0.5, 0.8, 0.5, 0.1);
+                spiral(l, "LAVA", pos, 0.8, 2.4, 3, 12, 0);
+                expandingRing(l, "FLAME", pos.add(0, 0.2, 0), 2.5, 5, 22);
+            }
+            case JOKER -> {
+                sound(l, pos, "minecraft:block.note_block.chime", 1.2f, 1.6f);
+                p(l, "WITCH", chest, 20, 0.5, 0.8, 0.5, 0.1);
+            }
+            case GAMBIT -> {
+                sound(l, pos, "minecraft:block.tripwire.click_on", 1.0f, 1.0f);
+                p(l, "ENCHANT", chest, 20, 0.5, 0.2, 0.5, 0.2);
+            }
+            case OVERLOAD -> {
+                sound(l, pos, "minecraft:block.beacon.power_select", 1.2f, 1.9f);
+                p(l, "ELECTRIC_SPARK", chest, 40, 0.6, 0.9, 0.6, 0.4);
             }
             case GRAVITY -> gravityPull(p, s.abilityRadius);
             case RIFT -> sound(l, pos, "minecraft:entity.enderman.teleport", 1.0f, 1.6f);
@@ -719,6 +782,251 @@ final class Fx {
         }
     }
 
+    // ================= Meteor, Joker, Gambit, Overload =================
+
+    /** Glowing target on the ground that shrinks until the meteor lands. */
+    static void meteorWarn(ServerLevel l, Vec3 spot, double radius, int delay) {
+        final Vec3 g = spot.add(0, 0.15, 0);
+        sound(l, spot.add(0, 18, 0), "minecraft:entity.ghast.shoot", 2.0f, 0.5f);
+        for (int k0 = 0; k0 < delay; k0 += 2) {
+            final int k = k0;
+            final double prog = k / (double) delay;
+            later(k, () -> {
+                ring(l, "FLAME", g, radius, (int) (22 + radius * 4));
+                ring(l, "SMALL_FLAME", g, radius * (0.2 + 0.8 * prog), 18);
+                ring(l, "LAVA", g, radius * (1 - prog) + 0.3, 8);
+                p(l, "END_ROD", g.add(0, 0.2 + prog * 3, 0), 1, 0.1, 0.1, 0.1, 0);
+                if (k % 8 == 0) sound(l, g, "minecraft:block.note_block.bass", 0.6f, 0.5f + (float) prog);
+            });
+        }
+    }
+
+    /** A burning rock (two block displays) streaking down from the sky onto spot. */
+    static void meteorFall(ServerLevel l, Vec3 spot, int delay, double size) {
+        final double h = 32;
+        String core = spawn(l, spot, "minecraft:magma_block", size, size, size, -size / 2, h, -size / 2, true);
+        String shell = spawn(l, spot, "minecraft:orange_stained_glass", size * 1.5, size * 1.5, size * 1.5,
+                -size * 0.75, h - size * 0.25, -size * 0.75, true);
+        morph(core, 1, delay, size, size, size, -size / 2, 0, -size / 2, quat());
+        morph(shell, 1, delay, size * 1.5, size * 1.5, size * 1.5, -size * 0.75, -size * 0.25, -size * 0.75, quat());
+        kill(core, delay + 2);
+        kill(shell, delay + 2);
+        for (int k = 1; k <= delay; k += 2) {
+            final double y = h * (1 - (double) k / delay);
+            later(k, () -> {
+                Vec3 v = spot.add(0, y + size / 2, 0);
+                p(l, "FLAME", v, 10, size * 0.4, size * 0.4, size * 0.4, 0.05);
+                p(l, "LARGE_SMOKE", v.add(0, 2, 0), 5, size * 0.3, 1.2, size * 0.3, 0.02);
+                p(l, "LAVA", v, 2, size * 0.3, size * 0.3, size * 0.3, 0);
+                p(l, "END_ROD", v.add(0, 1, 0), 2, 0.1, 0.8, 0.1, 0);
+            });
+        }
+    }
+
+    static void meteorImpact(ServerLevel l, Vec3 spot, double radius) {
+        final Vec3 g = spot.add(0, 0.1, 0);
+        sound(l, g, "minecraft:entity.generic.explode", 3.0f, 0.55f);
+        sound(l, g, "minecraft:entity.dragon_fireball.explode", 2.0f, 0.7f);
+        sound(l, g, "minecraft:block.anvil.land", 1.4f, 0.5f);
+        p(l, "EXPLOSION_EMITTER", g.add(0, 0.5, 0), 1, 0, 0, 0, 0);
+        p(l, "FLASH", g.add(0, 1, 0), 2, 0.3, 0.3, 0.3, 0);
+        ripple(l, g, radius * 1.7, "minecraft:netherrack");
+        debris(l, g, "minecraft:magma_block", 16, radius * 1.1, 6, 0.6, true);
+        debris(l, g, "minecraft:blackstone", 12, radius, 4, 0.45, false);
+        pillar(l, g, "minecraft:orange_stained_glass", radius * 0.45, 13, 4, 8, true);
+        expandingRing(l, "FLAME", g, radius * 1.8, 9, 70);
+        expandingRing(l, "LARGE_SMOKE", g.add(0, 0.4, 0), radius * 1.4, 7, 40);
+        sphereShell(l, "FLAME", g.add(0, 1, 0), radius * 0.9, 50);
+        p(l, "LAVA", g.add(0, 1, 0), 50, radius * 0.5, 0.8, radius * 0.5, 0);
+        column(l, "FLAME", g, radius * 0.4, 9, 40);
+    }
+
+    /** Joker's card pop: a burst of suits whose mood follows the result. */
+    static void jokerCard(ServerLevel l, Vec3 pos, int pick, boolean good) {
+        final Vec3 m = pos.add(0, 1.2, 0);
+        sound(l, pos, good ? "minecraft:entity.player.levelup" : "minecraft:entity.villager.no", 1.4f, good ? 1.4f : 0.7f);
+        sound(l, pos, "minecraft:item.book.page_turn", 1.2f, 1.0f);
+        for (int k = 0; k < 10; k++) {
+            final int kk = k;
+            later(kk, () -> {
+                spiral(l, good ? "TOTEM_OF_UNDYING" : "SMOKE", pos, 0.6 + kk * 0.09, 2.6, 2, 12, kk * 0.7);
+                p(l, good ? "END_ROD" : "SQUID_INK", m.add(0, kk * 0.12, 0), 2, 0.5, 0.3, 0.5, 0.02);
+            });
+        }
+        p(l, "WITCH", m, 30, 0.6, 0.8, 0.6, 0.1);
+        expandingRing(l, good ? "HAPPY_VILLAGER" : "ANGRY_VILLAGER", pos.add(0, 0.2, 0), 3.5, 6, 26);
+        // cards: thin spinning panels flying up
+        for (int i = 0; i < 6; i++) {
+            double a = R.nextDouble() * Math.PI * 2;
+            String blk = (i % 2 == 0) ? "minecraft:white_concrete" : "minecraft:red_concrete";
+            String id = spawn(l, pos.add(Math.cos(a) * 0.5, 1, Math.sin(a) * 0.5), blk, 0.35, 0.5, 0.02, -0.17, 0, 0, true);
+            morph(id, 1, 12, 0.35, 0.5, 0.02, -0.17 + Math.cos(a) * 1.6, 1.4 + R.nextDouble(), Math.sin(a) * 1.6, quat());
+            morph(id, 13, 6, 0.02, 0.02, 0.02, -0.17 + Math.cos(a) * 1.8, 0.2, Math.sin(a) * 1.8, quat());
+            kill(id, 20);
+        }
+    }
+
+    /** Frame effects of the slot machine spin. */
+    static void slotSpin(ServerLevel l, Vec3 pos, int frame, boolean stop) {
+        Vec3 c = pos.add(0, 2.4, 0);
+        for (int i = -1; i <= 1; i++) {
+            double a = frame * 0.5 + i * 2.1;
+            p(l, "END_ROD", c.x + Math.cos(a) * 1.1, c.y + i * 0.3, c.z + Math.sin(a) * 1.1, 1, 0, 0, 0, 0);
+        }
+        ring(l, "WITCH", pos.add(0, 0.2, 0), 1.2 + frame * 0.03, 16);
+        if (stop) {
+            p(l, "TOTEM_OF_UNDYING", c, 20, 0.5, 0.4, 0.5, 0.3);
+            p(l, "FLASH", c, 1, 0, 0, 0, 0);
+        }
+    }
+
+    /** kind: 2 jackpot, 1 pair, 0 bust. */
+    static void jackpotFx(ServerLevel l, Vec3 pos, int kind) {
+        final Vec3 g = new Vec3(pos.x, groundY(l, pos) + 0.1, pos.z);
+        if (kind == 2) {
+            sound(l, g, "minecraft:ui.toast.challenge_complete", 2.0f, 1.0f);
+            sound(l, g, "minecraft:entity.firework_rocket.large_blast", 2.0f, 0.9f);
+            sound(l, g, "minecraft:block.beacon.activate", 1.5f, 1.4f);
+            pillar(l, g, "minecraft:yellow_stained_glass", 1.2, 18, 4, 18, true);
+            debris(l, g, "minecraft:gold_block", 26, 8, 8, 0.5, true);
+            debris(l, g, "minecraft:emerald_block", 14, 7, 7, 0.4, true);
+            expandingRing(l, "TOTEM_OF_UNDYING", g.add(0, 0.2, 0), 12, 12, 80);
+            expandingRing(l, "FIREWORK", g.add(0, 1, 0), 9, 10, 50);
+            for (int k = 0; k < 14; k++) {
+                final int kk = k;
+                later(kk, () -> {
+                    spiral(l, "TOTEM_OF_UNDYING", g, 1.2 + kk * 0.15, 8, 3, 24, kk * 0.6);
+                    p(l, "FIREWORK", g.add(0, 3 + kk * 0.3, 0), 8, 1.5, 1, 1.5, 0.2);
+                });
+            }
+            ripple(l, g, 9, "minecraft:gold_block");
+        } else if (kind == 1) {
+            sound(l, g, "minecraft:entity.player.levelup", 1.6f, 1.2f);
+            sound(l, g, "minecraft:entity.firework_rocket.blast", 1.5f, 1.0f);
+            pillar(l, g, "minecraft:lime_stained_glass", 0.8, 9, 4, 8, true);
+            expandingRing(l, "HAPPY_VILLAGER", g.add(0, 0.2, 0), 8, 8, 50);
+            debris(l, g, "minecraft:emerald_block", 12, 5, 5, 0.4, true);
+            p(l, "FIREWORK", g.add(0, 1.5, 0), 30, 1, 1, 1, 0.2);
+        } else {
+            sound(l, g, "minecraft:entity.wither.break_block", 1.2f, 0.7f);
+            sound(l, g, "minecraft:entity.villager.no", 1.5f, 0.6f);
+            expandingRing(l, "SMOKE", g.add(0, 0.2, 0), 6, 7, 40);
+            p(l, "LARGE_SMOKE", g.add(0, 1, 0), 40, 1, 1, 1, 0.05);
+            p(l, "ANGRY_VILLAGER", g.add(0, 2, 0), 6, 0.6, 0.3, 0.6, 0);
+        }
+    }
+
+    static void trapSet(ServerLevel l, Vec3 pos) {
+        final Vec3 g = pos.add(0, 0.1, 0);
+        sound(l, pos, "minecraft:block.tripwire.attach", 0.7f, 1.4f);
+        for (int k = 0; k < 6; k++) {
+            final int kk = k;
+            later(kk, () -> {
+                ring(l, "ENCHANT", g, 1.0 + kk * 0.1, 14);
+                p(l, "SMALL_FLAME", g, 1, 0.8, 0.02, 0.8, 0);
+            });
+        }
+    }
+
+    static void trapTrigger(ServerLevel l, Vec3 pos, int type, boolean big) {
+        final Vec3 g = pos.add(0, 0.1, 0);
+        sound(l, pos, "minecraft:block.tripwire.detach", 1.2f, 0.8f);
+        sound(l, pos, "minecraft:entity.generic.explode", 0.8f, 1.6f);
+        p(l, "CRIT", pos.add(0, 1, 0), 30, 0.5, 0.7, 0.5, 0.4);
+        p(l, "FLASH", pos.add(0, 1, 0), 1, 0, 0, 0, 0);
+        expandingRing(l, "ELECTRIC_SPARK", g, big ? 4 : 3, 5, 30);
+        switch (type) {
+            case 0 -> {
+                for (int k = 0; k < 6; k++) pillar(l, g.add((R.nextDouble() - 0.5) * 2, 0, (R.nextDouble() - 0.5) * 2), "minecraft:cobweb", 0.4, 2.2, 2, 22, false);
+                p(l, "ITEM_COBWEB", pos.add(0, 1, 0), 24, 0.6, 0.8, 0.6, 0.02);
+            }
+            case 1 -> {
+                pillar(l, g, "minecraft:slime_block", 1.2, 4, 3, 8, false);
+                column(l, "CLOUD", g, 1.2, 4, 20);
+            }
+            case 2 -> {
+                p(l, "EXPLOSION", pos.add(0, 0.6, 0), 3, 0.5, 0.2, 0.5, 0);
+                debris(l, g, "minecraft:tnt", 6, 2.5, 3, 0.35, false);
+            }
+            default -> {
+                p(l, "SQUID_INK", pos.add(0, 1, 0), 40, 0.5, 0.8, 0.5, 0.05);
+                p(l, "WITCH", pos.add(0, 1, 0), 20, 0.5, 0.7, 0.5, 0);
+            }
+        }
+    }
+
+    static void overloadOn(ServerLevel l, Vec3 pos) {
+        sound(l, pos, "minecraft:block.beacon.power_select", 1.3f, 1.8f);
+        sound(l, pos, "minecraft:entity.lightning_bolt.thunder", 0.5f, 2.0f);
+        expandingRing(l, "ELECTRIC_SPARK", pos.add(0, 0.2, 0), 3.5, 5, 30);
+        spiral(l, "ELECTRIC_SPARK", pos, 1.0, 2.4, 3, 20, 0);
+    }
+
+    static void overloadAbsorb(ServerLevel l, Vec3 pos, double frac) {
+        sound(l, pos, "minecraft:block.amethyst_block.chime", 1.0f, (float) (0.8 + frac));
+        p(l, "ELECTRIC_SPARK", pos.add(0, 1, 0), 18, 0.6, 0.8, 0.6, 0.4);
+        inflow(l, pos.add(0, 1, 0), 3.0, 10, "ELECTRIC_SPARK", 0.3);
+    }
+
+    static void overloadCharge(ServerLevel l, Vec3 pos, double frac, int t) {
+        double r = 1.4 - 0.5 * frac;
+        spiral(l, "ELECTRIC_SPARK", pos, r, 2.2, 2 + frac * 2, 6 + (int) (frac * 10), t * 0.4);
+        if (frac > 0.5) p(l, "WAX_ON", pos.add(0, 1, 0), 2, 0.5, 0.8, 0.5, 0);
+        if (t % 12 == 0) ring(l, "END_ROD", pos.add(0, 0.2, 0), 1.0 + frac, 14);
+    }
+
+    static void overloadRelease(ServerLevel l, Vec3 pos, double radius, List<LivingEntity> targets, double power) {
+        final Vec3 g = pos.add(0, 0.1, 0);
+        sound(l, pos, "minecraft:entity.lightning_bolt.thunder", 2.0f, 1.3f);
+        sound(l, pos, "minecraft:entity.generic.explode", 1.5f, 1.4f);
+        sound(l, pos, "minecraft:entity.warden.sonic_boom", 1.2f, 1.6f);
+        p(l, "FLASH", pos.add(0, 1, 0), 2, 0.3, 0.3, 0.3, 0);
+        expandingRing(l, "ELECTRIC_SPARK", g, radius, 10, 70);
+        expandingRing(l, "END_ROD", g.add(0, 0.8, 0), radius * 0.8, 8, 50);
+        sphereShell(l, "ELECTRIC_SPARK", pos.add(0, 1, 0), radius * 0.6, 50);
+        pillar(l, g, "minecraft:yellow_stained_glass", 0.5 + power, 12, 3, 8, true);
+        debris(l, g, "minecraft:copper_block", (int) (6 + power * 14), radius * 0.7, 4, 0.35, true);
+        for (int i = 0; i < 4 + (int) (power * 6); i++) {
+            double a = R.nextDouble() * Math.PI * 2, d = radius * (0.4 + 0.6 * R.nextDouble());
+            jag(l, "ELECTRIC_SPARK", pos.add(Math.cos(a) * d, 12, Math.sin(a) * d), pos.add(Math.cos(a) * d, 0, Math.sin(a) * d), 8, 1.2);
+        }
+        for (LivingEntity e : targets) {
+            final Vec3 at = e.position();
+            jag(l, "ELECTRIC_SPARK", pos.add(0, 1.2, 0), at.add(0, 1, 0), 7, 0.9);
+            later(2, () -> {
+                p(l, "ELECTRIC_SPARK", at.add(0, 1, 0), 24, 0.4, 0.6, 0.4, 0.4);
+                p(l, "FLASH", at.add(0, 1, 0), 1, 0, 0, 0, 0);
+            });
+        }
+    }
+
+    /** Armorer's hit: two crossing sword slashes and sparks. */
+    static void armorerHit(LivingEntity e, boolean ult) {
+        if (!on()) return;
+        ServerLevel l = Compat.level(e);
+        Vec3 c = e.position().add(0, e.getBbHeight() * 0.55, 0);
+        double yaw = R.nextDouble() * Math.PI;
+        Vec3 side = new Vec3(Math.cos(yaw), 0, Math.sin(yaw));
+        double len = ult ? 1.5 : 1.0;
+        line(l, "CRIT", c.add(side.scale(-len)).add(0, len * 0.9, 0), c.add(side.scale(len)).add(0, -len * 0.9, 0), 9);
+        line(l, "CRIT", c.add(side.scale(len)).add(0, len * 0.9, 0), c.add(side.scale(-len)).add(0, -len * 0.9, 0), 9);
+        p(l, "ENCHANTED_HIT", c, ult ? 30 : 14, 0.35, 0.45, 0.35, 0.35);
+        p(l, "FIREWORK", c, ult ? 8 : 3, 0.2, 0.3, 0.2, 0.12);
+        sound(l, c, "minecraft:entity.player.attack.crit", 0.9f, ult ? 1.3f : 1.7f);
+        sound(l, c, "minecraft:block.anvil.land", ult ? 0.5f : 0.25f, 1.8f);
+        if (ult) ring(l, "END_ROD", c, 1.3, 16);
+    }
+
+    static void shieldBreakFx(LivingEntity e) {
+        if (!on()) return;
+        ServerLevel l = Compat.level(e);
+        Vec3 c = e.position().add(0, 1.2, 0);
+        sound(l, c, "minecraft:item.shield.break", 1.2f, 0.9f);
+        ring(l, "CRIT", c, 0.9, 18);
+        p(l, "ENCHANTED_HIT", c, 18, 0.4, 0.5, 0.4, 0.3);
+        debris(l, e.position(), "minecraft:iron_block", 4, 1.2, 1.6, 0.2, false);
+    }
+
     // ================= ultimates =================
 
     private static String blockFor(Power pw) {
@@ -744,6 +1052,10 @@ final class Fx {
             case ILLUSION -> "minecraft:light_gray_stained_glass";
             case ENHANCER -> "minecraft:orange_stained_glass";
             case ARMORER -> "minecraft:light_gray_stained_glass";
+            case METEOR -> "minecraft:magma_block";
+            case JOKER -> "minecraft:purple_stained_glass";
+            case GAMBIT -> "minecraft:cyan_stained_glass";
+            case OVERLOAD -> "minecraft:yellow_stained_glass";
             case GOJO -> "minecraft:light_blue_stained_glass";
             case SUKUNA -> "minecraft:red_stained_glass";
         };
@@ -772,6 +1084,10 @@ final class Fx {
             case ILLUSION -> "ENCHANT";
             case ENHANCER -> "ENCHANTED_HIT";
             case ARMORER -> "CRIT";
+            case METEOR -> "FLAME";
+            case JOKER -> "TOTEM_OF_UNDYING";
+            case GAMBIT -> "ENCHANT";
+            case OVERLOAD -> "ELECTRIC_SPARK";
             case GOJO -> "SOUL_FIRE_FLAME";
             case SUKUNA -> "FLAME";
         };
@@ -800,6 +1116,10 @@ final class Fx {
             case ILLUSION -> "minecraft:entity.illusioner.cast_spell";
             case ENHANCER -> "minecraft:block.anvil.use";
             case ARMORER -> "minecraft:item.armor.equip_iron";
+            case METEOR -> "minecraft:entity.dragon_fireball.explode";
+            case JOKER -> "minecraft:ui.toast.challenge_complete";
+            case GAMBIT -> "minecraft:block.tripwire.attach";
+            case OVERLOAD -> "minecraft:entity.lightning_bolt.thunder";
             case GOJO -> "minecraft:block.beacon.activate";
             case SUKUNA -> "minecraft:entity.wither.spawn";
         };
@@ -882,6 +1202,88 @@ final class Fx {
                     Vec3 top = sky.add((R.nextDouble() - 0.5) * 6, 0, (R.nextDouble() - 0.5) * 6);
                     Vec3 low = new Vec3(top.x, groundY(l, top) , top.z);
                     jag(l, "ELECTRIC_SPARK", top, low, 8, 1.2);
+                }
+            }
+            case EMBER -> {
+                spiral(l, "FLAME", pos, 0.9, 2.4, 2, 8, ph);
+                p(l, "LAVA", chest, 1, 0.5, 0.7, 0.5, 0);
+                ring(l, "SMALL_FLAME", pos.add(0, 0.1, 0), 1.3, 8);
+            }
+            case FROST -> {
+                spiral(l, "SNOWFLAKE", pos, 1.0, 2.4, 2, 10, ph);
+                ring(l, "END_ROD", pos.add(0, 0.1, 0), 1.3, 8);
+            }
+            case VENOM -> {
+                spiral(l, "WITCH", pos, 0.9, 2.2, 2, 8, ph);
+                p(l, "SNEEZE", chest, 2, 0.5, 0.7, 0.5, 0.01);
+            }
+            case SMASH -> {
+                ring(l, "FLAME", pos.add(0, 0.1, 0), 1.3, 10);
+                p(l, "CRIT", chest, 3, 0.5, 0.8, 0.5, 0.1);
+            }
+            case HUNTER -> {
+                ring(l, "END_ROD", pos.add(0, 0.1, 0), 1.4, 10);
+                p(l, "ELECTRIC_SPARK", chest, 2, 0.6, 0.8, 0.6, 0.2);
+            }
+            case MIMIC -> {
+                spiral(l, "END_ROD", pos, 0.9, 2.2, 2, 8, ph);
+                p(l, "ENCHANT", chest, 3, 0.5, 0.8, 0.5, 0.2);
+            }
+            case GRAVITY -> {
+                ring(l, "REVERSE_PORTAL", pos.add(0, 0.1, 0), 1.4, 12);
+                spiral(l, "PORTAL", pos, 1.0, 2.2, 2, 8, -ph);
+            }
+            case SAND -> {
+                spiral(l, "ASH", pos, 1.0, 2.2, 2, 8, ph);
+                p(l, "CLOUD", chest, 2, 0.6, 0.7, 0.6, 0.02);
+            }
+            case ENHANCER -> {
+                spiral(l, "FLAME", pos, 0.9, 2.2, 2, 8, ph);
+                p(l, "LAVA", chest, 1, 0.5, 0.7, 0.5, 0);
+                ring(l, "CRIT", pos.add(0, 0.1, 0), 1.3, 10);
+            }
+            case ARMORER -> {
+                // four blades circling the player, each with a short bright tail
+                for (int i = 0; i < 4; i++) {
+                    double a = ph * 1.6 + i * Math.PI / 2;
+                    for (int tail = 0; tail < 4; tail++) {
+                        double aa = a - tail * 0.22;
+                        Vec3 v = pos.add(Math.cos(aa) * 1.4, 1.0 + 0.45 * Math.sin(aa * 2 + i), Math.sin(aa) * 1.4);
+                        p(l, tail == 0 ? "END_ROD" : "CRIT", v, 1, 0, 0, 0, 0);
+                    }
+                }
+                ring(l, "ENCHANTED_HIT", pos.add(0, 0.1, 0), 1.7, 10);
+                if (t % 10 == 0) expandingRing(l, "SMALL_FLAME", pos.add(0, 0.15, 0), 3.2, 4, 18);
+            }
+            case METEOR -> {
+                for (int i = 0; i < 3; i++) {
+                    double a = ph * 0.9 + i * 2.09;
+                    Vec3 v = pos.add(Math.cos(a) * 1.5, 2.2 + 0.3 * Math.sin(ph + i), Math.sin(a) * 1.5);
+                    p(l, "FLAME", v, 3, 0.1, 0.1, 0.1, 0.01);
+                    p(l, "LAVA", v, 1, 0.1, 0.1, 0.1, 0);
+                }
+                p(l, "LARGE_SMOKE", pos.add(0, 3.2, 0), 2, 0.8, 0.2, 0.8, 0.01);
+                ring(l, "SMALL_FLAME", pos.add(0, 0.1, 0), 1.2, 8);
+            }
+            case JOKER -> {
+                for (int i = 0; i < 5; i++) {
+                    double a = ph + i * Math.PI * 2 / 5;
+                    Vec3 v = pos.add(Math.cos(a) * 1.4, 1.2 + 0.5 * Math.sin(ph * 2 + i), Math.sin(a) * 1.4);
+                    p(l, i % 2 == 0 ? "TOTEM_OF_UNDYING" : "WITCH", v, 1, 0.05, 0.05, 0.05, 0);
+                }
+                p(l, "END_ROD", chest, 2, 0.6, 0.9, 0.6, 0.02);
+            }
+            case GAMBIT -> {
+                spiral(l, "ENCHANT", pos, 1.0, 2.2, 2, 8, ph);
+                ring(l, "SMALL_FLAME", pos.add(0, 0.1, 0), 1.4, 8);
+            }
+            case OVERLOAD -> {
+                p(l, "ELECTRIC_SPARK", chest, 5, 0.6, 0.9, 0.6, 0.5);
+                spiral(l, "ELECTRIC_SPARK", pos, 1.0, 2.4, 3, 8, ph);
+                if (t % 6 == 0) {
+                    Vec3 a0 = chest.add((R.nextDouble() - 0.5) * 2, (R.nextDouble() - 0.5), (R.nextDouble() - 0.5) * 2);
+                    Vec3 a1 = chest.add((R.nextDouble() - 0.5) * 2, (R.nextDouble() - 0.5), (R.nextDouble() - 0.5) * 2);
+                    jag(l, "ELECTRIC_SPARK", a0, a1, 4, 0.5);
                 }
             }
             case DRAGON -> wings(p, t);
@@ -1749,6 +2151,54 @@ final class Fx {
                 disk(l, m, 2.0, Math.PI / 2, 0, "PORTAL", 40);
                 disk(l, m, 1.3, Math.PI / 2, 1, "REVERSE_PORTAL", 28);
                 p(l, "END_ROD", m, 30, 1.2, 1.6, 0.3, 0.05);
+            }
+            case ARMORER -> {
+                for (int k = 0; k < 8; k++) {
+                    final int kk = k;
+                    later(kk, () -> {
+                        double e = 1 + kk * r / 9;
+                        line(l, "CRIT", g.add(-e, 0.1, -e), g.add(e, 0.1, e), 10);
+                        line(l, "CRIT", g.add(-e, 0.1, e), g.add(e, 0.1, -e), 10);
+                    });
+                }
+                spokes(l, "ENCHANTED_HIT", g.add(0, 0.2, 0), r, 8, 0.2);
+                p(l, "FIREWORK", m, 20, r * 0.3, 1, r * 0.3, 0.2);
+            }
+            case ENHANCER -> {
+                for (int k = 0; k < 6; k++) {
+                    final int kk = k;
+                    later(kk, () -> p(l, "LAVA", m.add(0, kk * 0.5, 0), 3, 0.7, 0.3, 0.7, 0));
+                }
+                spokes(l, "FLAME", g.add(0, 0.2, 0), r, 6, 0.4);
+                p(l, "ENCHANTED_HIT", m, 40, r * 0.3, 1, r * 0.3, 0.4);
+            }
+            case METEOR -> {
+                spokes(l, "FLAME", g.add(0, 0.2, 0), r, 10, 0);
+                for (int k = 0; k < 5; k++) {
+                    final int kk = k;
+                    later(kk * 2, () -> p(l, "LAVA", m.add(0, 2 + kk, 0), 3, 1.5, 0.4, 1.5, 0));
+                }
+            }
+            case JOKER -> {
+                spokes(l, "TOTEM_OF_UNDYING", g.add(0, 0.2, 0), r * 0.8, 8, 0);
+                p(l, "FIREWORK", m, 30, r * 0.3, 1.2, r * 0.3, 0.2);
+                p(l, "WITCH", m, 40, r * 0.4, 1, r * 0.4, 0.1);
+            }
+            case GAMBIT -> {
+                ring(l, "ENCHANT", g.add(0, 0.2, 0), r, 40);
+                spokes(l, "SCULK_SOUL", g.add(0, 0.2, 0), r * 0.7, 6, 0.3);
+                p(l, "CRIT", m, 20, r * 0.3, 0.6, r * 0.3, 0.2);
+            }
+            case OVERLOAD -> {
+                for (int i = 0; i < (ult ? 6 : 3); i++) {
+                    final int ii = i;
+                    later(ii, () -> {
+                        double a = R.nextDouble() * Math.PI * 2, rr = r * (0.3 + 0.7 * R.nextDouble());
+                        Vec3 low = new Vec3(g.x + Math.cos(a) * rr, g.y, g.z + Math.sin(a) * rr);
+                        jag(l, "ELECTRIC_SPARK", low.add(0, 10, 0), low, 7, 1.2);
+                    });
+                }
+                p(l, "ELECTRIC_SPARK", m, 50, r * 0.3, 1, r * 0.3, 0.4);
             }
             case ILLUSION -> {
                 for (int k = 0; k < 4; k++) {

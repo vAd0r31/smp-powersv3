@@ -72,6 +72,18 @@ public class PowerSettings {
             //   War Forge (15s): swords +2 damage (ultimate damage) with a faster swing and lock shields 3s (ultimate radius = seconds),
             //   axes swing at sword speed and lock shields 10s, bows and crossbows pierce shields and do +30% damage (ultimate strength).
             case ARMORER -> of(20, 12, 0, 2, 10, 15, 3, 2, 0.3);
+            // METEOR. Meteor Strike: lands where you look after 1.5s (ability duration), 8 damage in 5 blocks (radius).
+            //   Meteor Shower: 10s, meteors rain within 14 blocks (ultimate radius), 6 damage each, 2.5 per second (ultimate strength).
+            case METEOR -> of(18, 1.5, 5, 8, 0, 10, 14, 6, 2.5);
+            // JOKER. Wild Card: random card for 8s (duration), 6 damage / 7 blocks for the smash card.
+            //   Jackpot: slot machine. Jackpot / pair / bust. 12 blocks (ultimate radius), 14 damage (ultimate damage), buffs last 10s.
+            case JOKER -> of(14, 8, 7, 6, 0, 10, 12, 14, 0);
+            // GAMBIT. Set Trap: lasts 60s (duration), 2 block trigger (radius), 5 damage, up to 3 traps (strength).
+            //   Minefield: 14 traps (ultimate strength) scattered within 12 blocks (ultimate radius), 8 damage each, last 20s.
+            case GAMBIT -> of(12, 60, 2, 5, 3, 20, 12, 8, 14);
+            // OVERLOAD. Absorb: 8s stance, hits are stored then released x1.5 (damage = max release, 40).
+            //   Discharge: 12s stance, released x3, max 60 (ultimate damage), radius 10.
+            case OVERLOAD -> of(24, 8, 7, 40, 0, 12, 10, 60, 0);
             // GOJO. Slot 1 Lapse Blue: orb lives 3s, pulls everything within 12, 3 damage per pulse (every 0.25s), pull 1.1.
             //   Ultimate Hollow Purple: 2.5s charge, beam range 90, beam radius 3, 70 damage.
             //   Slot 2 Reversal Red: range 35, 18 damage, knockback 2.4, blast radius 6 (extra).

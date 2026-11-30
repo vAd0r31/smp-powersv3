@@ -123,7 +123,7 @@ final class PowerEngine {
     static Power randomPower(Power exclude) {
         int total = 0;
         for (Power p : Power.values()) {
-            if (p == exclude || p.secret()) continue;
+            if (p == exclude || p.hidden()) continue;
             total += Math.max(0, config.powerWeights.getOrDefault(p.id(), 1));
         }
         if (total <= 0) {
@@ -131,12 +131,12 @@ final class PowerEngine {
             Power pick;
             do {
                 pick = all[RANDOM.nextInt(all.length)];
-            } while (pick.secret());
+            } while (pick.hidden());
             return pick;
         }
         int roll = RANDOM.nextInt(total);
         for (Power p : Power.values()) {
-            if (p == exclude || p.secret()) continue;
+            if (p == exclude || p.hidden()) continue;
             roll -= Math.max(0, config.powerWeights.getOrDefault(p.id(), 1));
             if (roll < 0) return p;
         }
@@ -150,6 +150,7 @@ final class PowerEngine {
         d.abilityReadyAt = 0;
         d.tideUltimate = null;
         enhanced.remove(p.getUUID());
+        Extras.clear(p.getUUID());
         removeEnhSpeed(p);
         if (d.slotReadyAt != null) java.util.Arrays.fill(d.slotReadyAt, 0L);
         ultimates.remove(p.getUUID());
@@ -294,6 +295,7 @@ final class PowerEngine {
         UUID id = p.getUUID();
         ultimates.remove(id);
         enhanced.remove(id);
+        Extras.clear(id);
         removeEnhSpeed(p);
         removeTridentBoost(p);
         venomArmed.remove(id);
@@ -312,6 +314,7 @@ final class PowerEngine {
 
     static void tick(MinecraftServer s) {
         int t = s.getTickCount();
+        Extras.tick(s, t);
         for (ServerPlayer p : s.getPlayerList().getPlayers()) {
             if (!p.isAlive()) continue;
             Power power = powerOf(p);
@@ -428,6 +431,7 @@ final class PowerEngine {
                 Compat.effect(p, MobEffects.HASTE, 40, 1);
                 Compat.effect(p, MobEffects.RESISTANCE, 40, 0);
             }
+            case METEOR -> Extras.meteorShowerTick(p, s, t, level);
             case STONE -> Compat.effect(p, MobEffects.RESISTANCE, 40, 2);
             case SHADE -> {
                 Compat.effect(p, MobEffects.INVISIBILITY, 40, 0);
@@ -558,10 +562,17 @@ final class PowerEngine {
                 PowerSettings es = config.settings(Power.ARMORER);
                 if (source.getDirectEntity() == en) {
                     int kind = weaponKind(en.getMainHandItem());
-                    if (kind == 2) Compat.disableShield(entity, (int) ((es.abilityStrength > 0 ? es.abilityStrength : 10) * 20));
-                    else if (kind == 1 && mode == 2) Compat.disableShield(entity, (int) ((es.ultimateRadius > 0 ? es.ultimateRadius : 3) * 20));
+                    if (kind == 2) {
+                        Compat.disableShield(entity, (int) ((es.abilityStrength > 0 ? es.abilityStrength : 10) * 20));
+                        Fx.shieldBreakFx(entity);
+                    }
+                    else if (kind == 1 && mode == 2) {
+                        Compat.disableShield(entity, (int) ((es.ultimateRadius > 0 ? es.ultimateRadius : 3) * 20));
+                        Fx.shieldBreakFx(entity);
+                    }
                 } else if (source.is(DamageTypeTags.IS_PROJECTILE)) {
                     Compat.disableShield(entity, 0); // lowers the shield for this hit so the arrow goes through
+                    Fx.shieldBreakFx(entity);
                 }
             }
         }
@@ -618,6 +629,7 @@ final class PowerEngine {
             }
         }
         if (taken <= 0) return;
+        if (entity instanceof ServerPlayer overloadVictim) Extras.onDamaged(overloadVictim, taken);
 
         // Taking damage charges the ultimate
         if (entity instanceof ServerPlayer victim && powerOf(victim) != null) {
@@ -698,7 +710,7 @@ final class PowerEngine {
                     } finally {
                         bonusHit = false;
                     }
-                    Fx.enhancedHit(entity, mode == 2);
+                    Fx.armorerHit(entity, mode == 2);
                 }
             }
         }

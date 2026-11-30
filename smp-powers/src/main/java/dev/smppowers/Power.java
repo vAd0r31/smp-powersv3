@@ -2,7 +2,7 @@ package dev.smppowers;
 
 import java.util.Locale;
 
-/** The 21 powers (19 normal + the secret Gojo and Sukuna). Numbers live in PowerSettings / config.json, this is only names and flags. */
+/** The 27 powers (23 that roll + the secret Gojo, Sukuna and Enhancer). Numbers live in PowerSettings / config.json, this is only names and flags. */
 public enum Power {
     TIDE("Tide", 0x3FA7FF, true, "Dash", "Tidal Surge"),
     EMBER("Ember", 0xFF7A1A, false, "Fire Burst", "Fire Storm"),
@@ -26,9 +26,13 @@ public enum Power {
     // Secret powers: never rolled or rerolled, only given with /power set or the admin GUI.
     GOJO("Gojo", 0x6FB7FF, false, "Lapse Blue", "Hollow Purple"),
     SUKUNA("Sukuna", 0xD01030, false, "Dismantle", "Divine Flame"),
-    // Added last so the existing icon numbers do not move. Rolls normally like the other 19.
+    // Also secret (never rolled), but a normal one-ability power. New powers are added last so icon numbers do not move.
     ENHANCER("Enhancer", 0xFF9A3C, false, "Enhance", "Overforge"),
-    ARMORER("Armorer", 0xB8C4D6, false, "Sharpen", "War Forge");
+    ARMORER("Armorer", 0xB8C4D6, false, "Sharpen", "War Forge"),
+    METEOR("Meteor", 0xFF6A1F, false, "Meteor Strike", "Meteor Shower"),
+    JOKER("Joker", 0xB43CFF, false, "Wild Card", "Jackpot"),
+    GAMBIT("Gambit", 0x19C9A0, false, "Set Trap", "Minefield"),
+    OVERLOAD("Overload", 0xFFD21F, false, "Absorb", "Discharge");
 
     public final String display;
     public final int color;
@@ -53,6 +57,11 @@ public enum Power {
     /** Secret powers have several abilities (/ability 1-4) and are never handed out randomly. */
     public boolean secret() {
         return this == GOJO || this == SUKUNA;
+    }
+
+    /** Hidden powers are never rolled or rerolled; only /power set or the admin GUI (Secret powers) gives them. */
+    public boolean hidden() {
+        return this == GOJO || this == SUKUNA || this == ENHANCER;
     }
 
     public String id() {

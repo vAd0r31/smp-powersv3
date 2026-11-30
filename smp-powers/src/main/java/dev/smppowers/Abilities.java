@@ -283,6 +283,10 @@ final class Abilities {
                         ? "Weapon enhanced! Your hits hit harder."
                         : "Enhance is on. Hold a weapon (sword, axe, mace, trident, spear) to use it.", ChatFormatting.GOLD);
             }
+            case METEOR -> Extras.meteorAbility(p, s, lvl);
+            case JOKER -> Extras.jokerAbility(p, s, lvl);
+            case GAMBIT -> Extras.gambitAbility(p, s, lvl);
+            case OVERLOAD -> Extras.overloadAbility(p, s, lvl);
             case ARMORER -> {
                 int ticks = secs(s.abilityDuration, lvl);
                 PowerEngine.enhanced.put(id, t + ticks);
@@ -441,6 +445,10 @@ final class Abilities {
             }
             case ENHANCER -> PowerEngine.tell(p, "OVERFORGE! Every weapon and arrow hits harder, splashes and breaks shields.", ChatFormatting.GOLD);
             case ARMORER -> PowerEngine.tell(p, "WAR FORGE! Faster swords and axes, shields break, arrows pierce and hit harder.", ChatFormatting.GRAY);
+            case METEOR -> { /* the shower runs every tick (PowerEngine.ultimateTick) */ }
+            case JOKER -> Extras.jokerUltimate(p, s, lvl);
+            case GAMBIT -> Extras.gambitUltimate(p, s, lvl);
+            case OVERLOAD -> Extras.overloadUltimate(p, s, lvl);
             case GOJO, SUKUNA -> Jujutsu.startUltimate(p, eff, s, lvl);
             default -> { }
         }
@@ -546,7 +554,7 @@ final class Abilities {
 
     /** Mimic can't copy abilities that only work through the caster's own hits. */
     private static boolean copyable(Power x) {
-        return !x.secret() && x != Power.MIMIC && x != Power.VENOM && x != Power.VITAL && x != Power.REAPER;
+        return !x.hidden() && x != Power.MIMIC && x != Power.VENOM && x != Power.VITAL && x != Power.REAPER;
     }
 
     static Power mimicSource(ServerPlayer p) {

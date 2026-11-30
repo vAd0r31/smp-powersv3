@@ -40,6 +40,100 @@ final class AdminGui {
         String title();
         void render(Menu m);
         default boolean controls() { return true; }
+        default String theme() { return themeFor(title()); }
+    }
+
+    /** Border color of a page, picked from its title. */
+    static String themeFor(String title) {
+        String t = title.toLowerCase(Locale.ROOT);
+        if (t.contains("secret") || t.contains("give")) return "MAGENTA";
+        if (t.contains("tide")) return "LIGHT_BLUE";
+        if (t.contains("player")) return "LIME";
+        if (t.contains("balance") || t.contains("settings")) return "ORANGE";
+        if (t.contains("guide") || t.contains("ability")) return "CYAN";
+        if (t.contains("item") || t.contains("quick")) return "YELLOW";
+        return "PURPLE";
+    }
+
+    private static final String[][] PANES = {
+            { "RED", "B02E26" }, { "ORANGE", "F9801D" }, { "YELLOW", "FED83D" }, { "LIME", "80C71F" }, { "GREEN", "5E7C16" },
+            { "CYAN", "169C9C" }, { "LIGHT_BLUE", "3AB3DA" }, { "BLUE", "3C44AA" }, { "PURPLE", "8932B8" }, { "MAGENTA", "C74EBD" },
+            { "PINK", "F38BAA" }, { "WHITE", "F9FFFE" }, { "LIGHT_GRAY", "9D9D97" }, { "GRAY", "474F52" } };
+
+    /** The glass pane color closest to a power's color. */
+    static String paneFor(int rgb) {
+        int r = (rgb >> 16) & 255, g = (rgb >> 8) & 255, b = rgb & 255;
+        String best = "PURPLE";
+        long bestD = Long.MAX_VALUE;
+        for (String[] p : PANES) {
+            int c = Integer.parseInt(p[1], 16);
+            long dr = r - ((c >> 16) & 255), dg = g - ((c >> 8) & 255), db = b - (c & 255);
+            long d = dr * dr + dg * dg + db * db;
+            if (d < bestD) {
+                bestD = d;
+                best = p[0];
+            }
+        }
+        return best;
+    }
+
+    private static final java.util.Map<String, Item> ITEMS = new java.util.HashMap<>();
+
+    /** An item looked up by its field name in Items (so a missing one falls back instead of breaking the build). */
+    static Item named(String field, Item fallback) {
+        Item cached = ITEMS.get(field);
+        if (cached != null) return cached;
+        Item found = fallback;
+        try {
+            Object o = Items.class.getField(field).get(null);
+            if (o instanceof Item it) found = it;
+        } catch (Throwable ignored) {
+            // use the fallback
+        }
+        ITEMS.put(field, found);
+        return found;
+    }
+
+    @SuppressWarnings({ "unchecked", "rawtypes" })
+    static ItemStack glint(ItemStack s) {
+        try {
+            Object type = DataComponents.class.getField("ENCHANTMENT_GLINT_OVERRIDE").get(null);
+            s.set((net.minecraft.core.component.DataComponentType) type, Boolean.TRUE);
+        } catch (Throwable ignored) {
+            // no glow, still works
+        }
+        return s;
+    }
+
+    private static ItemStack filler(String color) {
+        ItemStack s = new ItemStack(named(color + "_STAINED_GLASS_PANE", Items.PAPER));
+        s.set(DataComponents.CUSTOM_NAME, Component.literal(" "));
+        return s;
+    }
+
+    private static Page pagePw(String title, Power pw, Consumer<Menu> r) {
+        final String th = paneFor(pw.color);
+        return new Page() {
+            @Override public String title() { return title; }
+            @Override public String theme() { return th; }
+            @Override public void render(Menu m) { r.accept(m); }
+        };
+    }
+
+    /** Splits a sentence into short lore lines. */
+    static String[] wrap(String text, int width) {
+        List<String> out = new ArrayList<>();
+        StringBuilder cur = new StringBuilder();
+        for (String w : text.split(" ")) {
+            if (cur.length() + w.length() + 1 > width && cur.length() > 0) {
+                out.add(cur.toString());
+                cur.setLength(0);
+            }
+            if (cur.length() > 0) cur.append(' ');
+            cur.append(w);
+        }
+        if (cur.length() > 0) out.add(cur.toString());
+        return out.toArray(new String[0]);
     }
 
     private static Page page(String title, Consumer<Menu> r) {
@@ -54,7 +148,7 @@ final class AdminGui {
     }
 
     static void open(ServerPlayer p, Page pg) {
-        p.openMenu(new SimpleMenuProvider((id, inv, pl) -> new Menu(id, inv, pg), Component.literal(pg.title())));
+        p.openMenu(new SimpleMenuProvider((id, inv, pl) -> new Menu(id, inv, pg), Component.literal(pg.title()).withStyle(ChatFormatting.DARK_PURPLE, ChatFormatting.BOLD)));
     }
 
     // ================= the menu itself =================
@@ -81,6 +175,18 @@ final class AdminGui {
             for (int c = 0; c < 9; c++) addSlot(new Locked(this, inv, c, 8 + c * 18, 198, -1));
             page.render(this);
             if (page.controls()) controls();
+            decorate();
+        }
+
+        /** Colored glass frame and a dark background behind every page. */
+        void decorate() {
+            ItemStack edge = filler(page.theme());
+            ItemStack back = filler("BLACK");
+            for (int i = 0; i < 54; i++) {
+                if (!box.getItem(i).isEmpty()) continue;
+                boolean border = i < 9 || i >= 45 || i % 9 == 0 || i % 9 == 8;
+                box.setItem(i, (border ? edge : back).copy());
+            }
         }
 
         /** Two buttons on every page that switch what a click does (so no right-click or shift is needed). */
@@ -112,6 +218,7 @@ final class AdminGui {
             }
             page.render(this);
             if (page.controls()) controls();
+            decorate();
             resync();
         }
 
@@ -188,11 +295,21 @@ final class AdminGui {
 
     static ItemStack icon(Item item, ChatFormatting color, String name, String... lore) {
         ItemStack s = new ItemStack(item);
-        s.set(DataComponents.CUSTOM_NAME, Component.literal(name).withStyle(color).withStyle(st -> st.withItalic(false)));
+        s.set(DataComponents.CUSTOM_NAME, Component.literal(name).withStyle(color).withStyle(st -> st.withItalic(false).withBold(true)));
         List<Component> l = new ArrayList<>();
-        for (String x : lore) l.add(Component.literal(x).withStyle(ChatFormatting.GRAY).withStyle(st -> st.withItalic(false)));
+        for (String x : lore) l.add(Component.literal(x).withStyle(loreColor(x)).withStyle(st -> st.withItalic(false)));
         s.set(DataComponents.LORE, new ItemLore(l));
         return s;
+    }
+
+    private static ChatFormatting loreColor(String x) {
+        if (x.startsWith("Click") || x.startsWith("Use ")) return ChatFormatting.YELLOW;
+        if (x.startsWith("SECRET") || x.startsWith("PERMANENT")) return ChatFormatting.LIGHT_PURPLE;
+        if (x.startsWith("Ability:")) return ChatFormatting.AQUA;
+        if (x.startsWith("Ultimate:")) return ChatFormatting.GOLD;
+        if (x.startsWith("/ability") || x.startsWith("/domain") || x.startsWith("/ultimate")) return ChatFormatting.GREEN;
+        if (x.startsWith("Power:") || x.startsWith("Now:") || x.startsWith("Level")) return ChatFormatting.WHITE;
+        return ChatFormatting.GRAY;
     }
 
     static Item itemFor(Power pw) {
@@ -218,13 +335,17 @@ final class AdminGui {
             case ILLUSION -> Items.PHANTOM_MEMBRANE;
             case ENHANCER -> Items.ANVIL;
             case ARMORER -> Items.IRON_SWORD;
+            case METEOR -> Items.FIRE_CHARGE;
+            case JOKER -> Items.TOTEM_OF_UNDYING;
+            case GAMBIT -> Items.TRIPWIRE_HOOK;
+            case OVERLOAD -> Items.GLOWSTONE_DUST;
             case GOJO -> Items.DIAMOND;
             case SUKUNA -> Items.NETHERITE_SWORD;
         };
     }
 
     private static ChatFormatting colorFor(Power pw) {
-        return pw.secret() ? ChatFormatting.LIGHT_PURPLE : ChatFormatting.AQUA;
+        return pw.hidden() ? ChatFormatting.LIGHT_PURPLE : ChatFormatting.AQUA;
     }
 
     static String num(double v) {
@@ -303,6 +424,10 @@ final class AdminGui {
                     "Levels, charge, HUD, effects, rules."), (v, b, sh) -> m.go(settingsPage()));
             m.put(16, icon(Items.NETHER_STAR, ChatFormatting.LIGHT_PURPLE, "Items and quick powers",
                     "Essence, Reroll Tokens, give yourself a power."), (v, b, sh) -> m.go(itemsPage()));
+            m.put(22, icon(Items.ENDER_EYE, ChatFormatting.LIGHT_PURPLE, "Secret powers",
+                    "Gojo, Sukuna, Enhancer and more.", "Give them to a player here."), (v, b, sh) -> m.go(secretPage()));
+            m.put(20, glint(icon(Items.BOOKSHELF, ChatFormatting.AQUA, "Ability guide",
+                    "Every power: what the ability and", "ultimate do, plus the numbers.")), (v, b, sh) -> m.go(guidePage()));
             m.put(28, icon(Items.WRITABLE_BOOK, ChatFormatting.YELLOW, "Save now", "Writes config.json and players.json."),
                     (v, b, sh) -> {
                         saveAll();
@@ -423,28 +548,76 @@ final class AdminGui {
         });
     }
 
-    private static void powerGrid(Menu m, java.util.function.Function<Power, Act> onClick) {
-        int[] slots = { 10, 11, 12, 13, 14, 15, 16, 19, 20, 21, 22, 23, 24, 25, 28, 29, 30, 31, 32, 33, 34 };
-        Power[] all = Power.values();
-        for (int i = 0; i < all.length && i < slots.length; i++) {
-            Power pw = all[i];
-            List<String> lore = new ArrayList<>();
-            if (Jujutsu.is(pw)) {
-                String[] names = Jujutsu.slotNames(pw);
-                for (int k = 0; k < names.length; k++) lore.add("/ability " + (k + 1) + ": " + names[k]);
-                lore.add("Ultimate: " + pw.ultimateName);
-                lore.add("SECRET: never rolled or rerolled");
-            } else {
-                lore.add("Ability: " + pw.abilityName);
-                lore.add("Ultimate: " + pw.ultimateName);
-            }
-            m.put(slots[i], icon(itemFor(pw), colorFor(pw), pw.display, lore.toArray(new String[0])), onClick.apply(pw));
+    private static final int[] GRID_SLOTS = { 10, 11, 12, 13, 14, 15, 16, 19, 20, 21, 22, 23, 24, 25, 28, 29, 30, 31, 32, 33, 34, 37, 38, 39, 40, 41, 42, 43 };
+
+    /** includeHidden = false shows only powers that can be rolled; secret ones live on the Secret powers page. */
+    private static void powerGrid(Menu m, boolean includeHidden, java.util.function.Function<Power, Act> onClick) {
+        int slot = 0;
+        for (Power pw : Power.values()) {
+            if (pw.hidden() && !includeHidden) continue;
+            if (slot >= GRID_SLOTS.length) break;
+            m.put(GRID_SLOTS[slot++], powerIcon(pw), onClick.apply(pw));
         }
+    }
+
+    private static ItemStack powerIcon(Power pw) {
+        List<String> lore = new ArrayList<>();
+        if (Jujutsu.is(pw)) {
+            String[] names = Jujutsu.slotNames(pw);
+            for (int k = 0; k < names.length; k++) lore.add("/ability " + (k + 1) + ": " + names[k]);
+            lore.add("Ultimate: " + pw.ultimateName);
+        } else {
+            lore.add("Ability: " + pw.abilityName);
+            lore.add("Ultimate: " + pw.ultimateName);
+        }
+        if (pw.hidden()) lore.add("SECRET: never rolled or rerolled");
+        return glint(icon(itemFor(pw), colorFor(pw), pw.icon() + " " + pw.display, lore.toArray(new String[0])));
+    }
+
+    /** Secret powers: pick one, then pick who gets it. */
+    static Page secretPage() {
+        return page("Secret powers", m -> {
+            int slot = 0;
+            for (Power pw : Power.values()) {
+                if (!pw.hidden()) continue;
+                final Power chosen = pw;
+                int[] pos = { 11, 13, 15, 29, 31, 33 };
+                if (slot >= pos.length) break;
+                ItemStack ic = powerIcon(pw);
+                m.put(pos[slot++], ic, (v, b, sh) -> m.go(secretGive(chosen)));
+            }
+            m.put(4, icon(Items.ENDER_EYE, ChatFormatting.LIGHT_PURPLE, "Secret powers",
+                    "These are never rolled or rerolled.", "Click one, then pick the player."), null);
+            back(m, mainPage());
+        });
+    }
+
+    static Page secretGive(Power pw) {
+        return page("Give " + pw.display, m -> {
+            int i = 0;
+            if (PowerEngine.server != null) {
+                for (ServerPlayer p : PowerEngine.server.getPlayerList().getPlayers()) {
+                    if (i >= 45) break;
+                    UUID id = p.getUUID();
+                    Power cur = PowerEngine.powerOf(p);
+                    m.put(i++, icon(Items.PLAYER_HEAD, ChatFormatting.GREEN, p.getName().getString(),
+                            "Now: " + (cur == null ? "none" : cur.display), "Click to give " + pw.display),
+                            (v, b, sh) -> {
+                                ServerPlayer t = find(id);
+                                if (t == null) return;
+                                PowerEngine.assignPower(t, pw);
+                                PowerEngine.tell(v, t.getName().getString() + " is now " + pw.display + ".", ChatFormatting.GREEN);
+                                PowerEngine.tell(t, "Your power is now " + pw.display + "!", ChatFormatting.GOLD);
+                            });
+                }
+            }
+            back(m, secretPage());
+        });
     }
 
     static Page pickPower(UUID id) {
         return page("Pick a power", m -> {
-            powerGrid(m, pw -> (v, b, sh) -> {
+            powerGrid(m, false, pw -> (v, b, sh) -> {
                 ServerPlayer t = find(id);
                 if (t == null) return;
                 PowerEngine.assignPower(t, pw);
@@ -456,9 +629,108 @@ final class AdminGui {
         });
     }
 
+    // ================= ability guide: every ability and ultimate =================
+
+    private static final java.util.Map<Power, String[]> DESC = new java.util.EnumMap<>(Power.class);
+
+    static {
+        DESC.put(Power.TIDE, new String[] { "Dash forward on a burst of water.",
+                "You pick one when you get Tide: Riptide Surge (right-click a trident to fly) or Trident Mode (sword-speed trident, breaks shields, +3 damage)." });
+        DESC.put(Power.EMBER, new String[] { "A fire burst around you that damages and ignites nearby enemies.", "Fire Storm: a roaming zone of flames that burns everyone inside." });
+        DESC.put(Power.GALE, new String[] { "Gust Dash: blasts enemies away, then launches you forward with Speed.", "Skybound: slow fall, a huge jump and a sprint boost in the air." });
+        DESC.put(Power.STONE, new String[] { "Shockwave: damages and knocks back nearby enemies.", "Stone Skin: heavy Resistance for the duration." });
+        DESC.put(Power.FROST, new String[] { "Freeze: slows and freezes nearby enemies.", "Blizzard: a snowstorm zone that freezes and hurts everyone in it." });
+        DESC.put(Power.STORM, new String[] { "Strike: lightning on the enemy you look at.", "Thunderstorm: lightning keeps striking enemies around you." });
+        DESC.put(Power.SHADE, new String[] { "Vanish: turn invisible and slip away.", "Shadow Cloak: invisibility plus Speed for the duration." });
+        DESC.put(Power.VITAL, new String[] { "Life Siphon: your next hits heal you.", "Surge: Regeneration and Absorption." });
+        DESC.put(Power.VENOM, new String[] { "Venom Strike: your next hit poisons the target.", "Toxic Cloud: a poison cloud zone that follows you." });
+        DESC.put(Power.SMASH, new String[] { "Ground Slam: leap up and slam down on a circle of enemies.", "Meteor: a giant slam from above with huge damage." });
+        DESC.put(Power.HUNTER, new String[] { "Mark: mark a target, they glow and take extra damage.", "Hunter's Eye: reveals and glows every enemy nearby." });
+        DESC.put(Power.DRAGON, new String[] { "Dragon Breath: a cone of purple fire.", "Wings: fly on dragon wings for the duration." });
+        DESC.put(Power.SAND, new String[] { "Sandstorm: blinds and slows enemies around you.", "Burial: pins the enemy you aim at (or the nearest) for 5s, blind and weak, and crushes them every second." });
+        DESC.put(Power.REAPER, new String[] { "Reap Mark: mark an enemy so hits on them do bonus damage.", "Execution: finish off a weakened enemy." });
+        DESC.put(Power.ECHO, new String[] { "Sonic Wave: a sound pulse that damages and pushes.", "Resonance: pulses keep hitting everyone nearby." });
+        DESC.put(Power.MIMIC, new String[] { "Copycat: copies the last ability used nearby.", "Mirror: copies the last ultimate used nearby." });
+        DESC.put(Power.GRAVITY, new String[] { "Pull: yanks enemies toward you.", "Singularity: a black hole that drags in and crushes." });
+        DESC.put(Power.RIFT, new String[] { "Blink: teleport where you look.", "Linked Rift: link to a target and swap places with them at will." });
+        DESC.put(Power.ILLUSION, new String[] { "Mirage: leaves decoys behind and hides you.", "Mass Illusion: nausea and slowness for everyone near." });
+        DESC.put(Power.GOJO, new String[] { "Secret. /ability 1 Lapse Blue, 2 Reversal Red, 3 Infinity (toggle), /domain or 4 Unlimited Void.", "Hollow Purple: charge up and fire a huge purple blast." });
+        DESC.put(Power.SUKUNA, new String[] { "Secret. /ability 1 Dismantle, 2 Cleave, /domain or 4 Malevolent Shrine.", "Divine Flame: a giant flaming arrow." });
+        DESC.put(Power.ENHANCER, new String[] { "Enhance: your held weapon hits 50% harder for 12s.", "Overforge: every weapon and arrow hits 100% harder, splashes and breaks shields." });
+        DESC.put(Power.ARMORER, new String[] { "Sharpen: swords +2 damage, axes lock shields for 10s, bows and crossbows pierce shields.", "War Forge: swords and axes swing faster, shields break, arrows pierce and do +30%." });
+        DESC.put(Power.METEOR, new String[] { "Meteor Strike: a meteor lands where you look after 1.5 seconds.", "Meteor Shower: meteors rain around you and on nearby enemies for 10s." });
+        DESC.put(Power.JOKER, new String[] { "Wild Card: draws a random card: speed, regen, strength, shield, smash, trick... or a backfire.", "Jackpot: a slot machine. 7-7-7 is a huge buff and blast, pairs are decent, a bust hurts you." });
+        DESC.put(Power.GAMBIT, new String[] { "Set Trap: a hidden trap that springs on the first enemy who steps on it.", "Minefield: scatters 14 hidden traps around you." });
+        DESC.put(Power.OVERLOAD, new String[] { "Absorb: for 8s every hit you take is stored (and partly healed), then released as a blast.", "Discharge: stores triple damage for 12s and releases one huge blast." });
+    }
+
+    private static String[] numbers(Power pw, boolean ult) {
+        PowerSettings s = PowerEngine.config.settings(pw);
+        List<String> out = new ArrayList<>();
+        if (!ult) {
+            out.add("Cooldown: " + num(s.abilityCooldown) + "s");
+            if (s.abilityDuration > 0) out.add("Time: " + num(s.abilityDuration) + "s");
+            if (s.abilityRadius > 0) out.add("Radius: " + num(s.abilityRadius));
+            if (s.abilityDamage > 0) out.add("Damage: " + num(s.abilityDamage));
+            if (s.abilityStrength > 0) out.add("Strength: " + num(s.abilityStrength));
+        } else {
+            if (s.ultimateDuration > 0) out.add("Time: " + num(s.ultimateDuration) + "s");
+            if (s.ultimateRadius > 0) out.add("Radius: " + num(s.ultimateRadius));
+            if (s.ultimateDamage > 0) out.add("Damage: " + num(s.ultimateDamage));
+            if (s.ultimateStrength > 0) out.add("Strength: " + num(s.ultimateStrength));
+        }
+        return out.toArray(new String[0]);
+    }
+
+    private static String[] join(String[] a, String... b) {
+        List<String> l = new ArrayList<>(List.of(a));
+        l.add("");
+        l.addAll(List.of(b));
+        return l.toArray(new String[0]);
+    }
+
+    static Page guidePage() {
+        return page("Ability guide", m -> {
+            powerGrid(m, true, pw -> (v, b, sh) -> m.go(abilityDetail(pw)));
+            m.put(4, icon(Items.BOOKSHELF, ChatFormatting.AQUA, "Ability guide",
+                    "Every power with what its ability", "and ultimate do.", "Click a power to see the numbers."), null);
+            back(m, mainPage());
+        });
+    }
+
+    static Page abilityDetail(Power pw) {
+        return pagePw(pw.display + " abilities", pw, m -> {
+            String[] d = DESC.getOrDefault(pw, new String[] { pw.abilityName, pw.ultimateName });
+            m.put(4, powerIcon(pw), null);
+            if (Jujutsu.is(pw)) {
+                String[] names = Jujutsu.slotNames(pw);
+                for (int k = 0; k < names.length && k < 4; k++) {
+                    String cmd = k == 3 ? "/domain or /ability 4" : "/ability " + (k + 1);
+                    m.put(19 + k * 2, glint(icon(itemFor(pw), colorFor(pw), names[k], cmd, "", "Click to edit the numbers.")),
+                            (v, b, sh) -> m.go(powerEditor(pw)));
+                }
+                m.put(25, glint(icon(Items.NETHER_STAR, ChatFormatting.GOLD, "Ultimate: " + pw.ultimateName,
+                        join(wrap(d[1], 34), numbers(pw, true)))), null);
+            } else {
+                m.put(20, glint(icon(itemFor(pw), colorFor(pw), "Ability: " + pw.abilityName,
+                        join(wrap(d[0], 34), numbers(pw, false)))), null);
+                m.put(24, glint(icon(Items.NETHER_STAR, ChatFormatting.GOLD, "Ultimate: " + pw.ultimateName,
+                        join(wrap(d[1], 34), numbers(pw, true)))), null);
+            }
+            m.put(38, icon(Items.COMPARATOR, ChatFormatting.YELLOW, "Edit numbers", "Click to change cooldown, damage and more."),
+                    (v, b, sh) -> m.go(powerEditor(pw)));
+            m.put(42, icon(Items.ENDER_PEARL, ChatFormatting.GREEN, "Make me " + pw.display,
+                    "Click to become this power", "(for testing)."), (v, b, sh) -> {
+                        PowerEngine.assignPower(v, pw);
+                        PowerEngine.tell(v, "You are now " + pw.display + ".", ChatFormatting.GREEN);
+                    });
+            back(m, guidePage());
+        });
+    }
+
     static Page powerList() {
         return page("Power balance", m -> {
-            powerGrid(m, pw -> (v, b, sh) -> m.go(powerEditor(pw)));
+            powerGrid(m, true, pw -> (v, b, sh) -> m.go(powerEditor(pw)));
             back(m, mainPage());
         });
     }
@@ -495,7 +767,7 @@ final class AdminGui {
     }
 
     static Page powerEditor(Power pw) {
-        return page(pw.display + " settings", m -> {
+        return pagePw(pw.display + " settings", pw, m -> {
             PowerSettings s = PowerEngine.config.settings(pw);
             PowerSettings def = PowerSettings.defaultsFor(pw);
             List<String> names = fieldsFor(pw);
@@ -528,7 +800,7 @@ final class AdminGui {
             }
             int w = PowerEngine.config.powerWeights.getOrDefault(pw.id(), 1);
             m.put(47, icon(Items.EMERALD, ChatFormatting.GREEN, "Roll weight: " + w,
-                    pw.secret() ? "Secret powers are never rolled." : "Higher = rolled more often. 0 = never.",
+                    pw.hidden() ? "Secret powers are never rolled." : "Higher = rolled more often. 0 = never.",
                     "Uses the click mode (bottom right)"), (v, b, sh) -> {
                         int cur = PowerEngine.config.powerWeights.getOrDefault(pw.id(), 1);
                         PowerEngine.config.powerWeights.put(pw.id(), Math.max(0, cur + (b == 1 ? -1 : 1)));
