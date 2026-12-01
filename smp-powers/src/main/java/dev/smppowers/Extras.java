@@ -376,7 +376,7 @@ final class Extras {
         int now = PowerEngine.now();
         double[] cur = stance.get(p.getUUID());
         double stored = cur == null ? 0 : cur[1];
-        stance.put(p.getUUID(), new double[] { now + ticks(s.abilityDuration > 0 ? s.abilityDuration : 8), stored, 1.5, 0 });
+        stance.put(p.getUUID(), new double[] { now + ticks(s.abilityDuration > 0 ? s.abilityDuration : 8), stored, 1.0, 0 });
         PowerEngine.tell(p, "Absorbing. Hits you take are stored, then released.", ChatFormatting.YELLOW);
         Fx.overloadOn(Compat.level(p), p.position());
         return true;
@@ -386,16 +386,16 @@ final class Extras {
         int now = PowerEngine.now();
         double[] cur = stance.get(p.getUUID());
         double stored = cur == null ? 0 : cur[1];
-        stance.put(p.getUUID(), new double[] { now + ticks(s.ultimateDuration > 0 ? s.ultimateDuration : 12), stored, 2.0, 1 });
-        PowerEngine.tell(p, "DISCHARGE: every hit you take is stored and doubled.", ChatFormatting.YELLOW);
+        stance.put(p.getUUID(), new double[] { now + ticks(s.ultimateDuration > 0 ? s.ultimateDuration : 12), stored, 1.5, 1 });
+        PowerEngine.tell(p, "DISCHARGE: every hit you take is stored and boosted.", ChatFormatting.YELLOW);
         Fx.overloadOn(Compat.level(p), p.position());
         return true;
     }
 
-    /** Most damage one release can do. The old defaults (40 and 60) were far too strong, so they count as the new ones. */
+    /** Most damage one release can do. The old defaults (40/60, then 14/24) were far too strong, so they count as the new ones. */
     private static double ovCap(PowerSettings s, boolean ult) {
         double v = ult ? s.ultimateDamage : s.abilityDamage;
-        if (v <= 0 || (!ult && v >= 40) || (ult && v >= 60)) return ult ? 24 : 14;
+        if (v <= 0 || (!ult && v >= 14) || (ult && v >= 24)) return ult ? 12 : 7;
         return v;
     }
 

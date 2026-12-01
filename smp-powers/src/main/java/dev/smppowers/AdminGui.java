@@ -712,7 +712,7 @@ final class AdminGui {
         DESC.put(Power.METEOR, new String[] { "Meteor Strike: a meteor lands where you look after 1.5 seconds.", "Meteor Shower: meteors rain around you and on nearby enemies for 10s." });
         DESC.put(Power.JOKER, new String[] { "Wild Card: draws a random card: speed, regen, strength, shield, smash, trick... or a backfire.", "Jackpot: a slot machine. 7-7-7 is a huge buff and blast, pairs are decent, a bust hurts you." });
         DESC.put(Power.GAMBIT, new String[] { "Set Trap: a hidden trap that springs on the first enemy who steps on it.", "Minefield: scatters 14 hidden traps around you." });
-        DESC.put(Power.OVERLOAD, new String[] { "Absorb: for 8s every hit you take is stored (and partly healed), then released as a blast (max 14).", "Discharge: stores double damage for 12s and releases one big blast (max 24)." });
+        DESC.put(Power.OVERLOAD, new String[] { "Absorb: for 8s every hit you take is stored (and partly healed), then released as a blast (max 7).", "Discharge: stores 1.5x damage for 12s and releases one blast (max 12)." });
     }
 
     static String[] numbers(Power pw, boolean ult) {
