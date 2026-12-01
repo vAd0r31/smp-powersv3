@@ -43,6 +43,21 @@ final class PowerCommands {
             return 1;
         }));
 
+        // Guide for everyone: powers, recipes, rules
+        d.register(Commands.literal("imperium").executes(ctx -> {
+            ImperiumGui.open(ctx.getSource().getPlayerOrException());
+            return 1;
+        }));
+
+        // Admin: reroll every player (online and offline) with an animation, everyone back to level 1
+        d.register(Commands.literal("rerollall").requires(Compat.admin()).executes(ctx -> {
+            AdminGui.open(ctx.getSource().getPlayerOrException(), RerollAll.controlPage());
+            return 1;
+        }).then(Commands.literal("now").executes(ctx -> {
+            RerollAll.run(ctx.getSource().getPlayer());
+            return 1;
+        })));
+
         d.register(Commands.literal("ultimate").executes(ctx -> {
             ServerPlayer p = ctx.getSource().getPlayerOrException();
             Abilities.ultimate(p);

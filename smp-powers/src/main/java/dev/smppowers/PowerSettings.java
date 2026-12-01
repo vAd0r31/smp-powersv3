@@ -81,9 +81,9 @@ public class PowerSettings {
             // GAMBIT. Set Trap: lasts 60s (duration), 2 block trigger (radius), 5 damage, up to 3 traps (strength).
             //   Minefield: 14 traps (ultimate strength) scattered within 12 blocks (ultimate radius), 8 damage each, last 20s.
             case GAMBIT -> of(12, 60, 2, 5, 3, 20, 12, 8, 14);
-            // OVERLOAD. Absorb: 8s stance, hits are stored then released x1.5 (damage = max release, 40).
+            // OVERLOAD. Absorb: 8s stance, hits are stored then released x1.5 (damage = max release, 14).
             //   Discharge: 12s stance, released x3, max 60 (ultimate damage), radius 10.
-            case OVERLOAD -> of(24, 8, 7, 40, 0, 12, 10, 60, 0);
+            case OVERLOAD -> of(24, 8, 7, 14, 0, 12, 10, 24, 0);
             // GOJO. Slot 1 Lapse Blue: orb lives 3s, pulls everything within 12, 3 damage per pulse (every 0.25s), pull 1.1.
             //   Ultimate Hollow Purple: 2.5s charge, beam range 90, beam radius 3, 70 damage.
             //   Slot 2 Reversal Red: range 35, 18 damage, knockback 2.4, blast radius 6 (extra).

@@ -171,27 +171,11 @@ final class Fx {
         if (o != null) l.sendParticles(o, x, y, z, count, dx, dy, dz, speed);
     }
 
-    /** Particles that only one player can see. Falls back to showing nothing. */
-    private static java.lang.reflect.Method ownerSend;
-    private static boolean ownerSendTried;
-
+    /** Particles that only one player can see (the /particle command can target viewers). */
     static void pTo(ServerPlayer to, ServerLevel l, String name, Vec3 v, int count, double dx, double dy, double dz, double speed) {
-        ParticleOptions o = pt(name);
-        if (o == null || to == null) return;
-        try {
-            if (!ownerSendTried) {
-                ownerSendTried = true;
-                for (java.lang.reflect.Method m : ServerLevel.class.getMethods()) {
-                    if (m.getName().equals("sendParticles") && m.getParameterCount() == 11
-                            && m.getParameterTypes()[0] == ServerPlayer.class) {
-                        ownerSend = m;
-                        break;
-                    }
-                }
-            }
-            if (ownerSend != null) ownerSend.invoke(l, to, o, true, v.x, v.y, v.z, count, dx, dy, dz, speed);
-        } catch (Throwable ignored) {
-        }
+        if (to == null) return;
+        cmd("execute in " + Compat.dimensionId(l) + " run particle minecraft:" + name.toLowerCase(Locale.ROOT) + " "
+                + f(v.x) + " " + f(v.y) + " " + f(v.z) + " " + f(dx) + " " + f(dy) + " " + f(dz) + " " + f(speed) + " " + count + " force " + to.getUUID());
     }
 
     static void p(ServerLevel l, String name, Vec3 v, int count, double dx, double dy, double dz, double speed) {
@@ -471,16 +455,7 @@ final class Fx {
                 p(l, "CRIT", chest, 15, 0.5, 0.8, 0.5, 0.1);
                 sound(l, pos, "minecraft:block.note_block.pling", 1.0f, 1.8f);
             }
-            case DRAGON -> {
-                sound(l, pos, "minecraft:entity.ender_dragon.growl", 1.5f, 1.1f);
-                Vec3 eye = p.getEyePosition();
-                for (int i = 1; i <= 14; i++) {
-                    Vec3 v = eye.add(look.scale(i * 0.6));
-                    double sp = i * 0.07;
-                    p(l, "WITCH", v, 6, sp, sp, sp, 0.02);
-                    p(l, "PORTAL", v, 8, sp, sp, sp, 0.3);
-                }
-            }
+            case DRAGON -> dragonBreath(p, l, look);
             case SAND -> {
                 double r = s.abilityRadius;
                 sound(l, pos, "minecraft:block.sand.break", 1.6f, 0.6f);
@@ -573,6 +548,8 @@ final class Fx {
                 sound(l, pos, "minecraft:entity.illusioner.cast_spell", 1.4f, 1.0f);
                 p(l, "WITCH", chest, 30, 0.5, 0.9, 0.5, 0.05);
                 spiral(l, "ENCHANT", pos, 0.8, 2.2, 2, 20, 0);
+                spiral(l, "END_ROD", pos, 1.2, 2.6, 3, 24, 1.5);
+                p(l, "FLASH", chest, 1, 0, 0, 0, 0);
             }
             default -> { }
         }
@@ -941,25 +918,19 @@ final class Fx {
 
     /** Only the owner sees the trap. Nothing is shown to anyone else. */
     static void trapSet(ServerPlayer owner, ServerLevel l, Vec3 pos) {
-        final Vec3 g = pos.add(0, 0.1, 0);
-        for (int k = 0; k < 6; k++) {
-            final int kk = k;
-            later(kk, () -> {
-                for (int i = 0; i < 14; i++) {
-                    double a = i * Math.PI * 2 / 14, r = 1.0 + kk * 0.1;
-                    pTo(owner, l, "ENCHANT", g.add(Math.cos(a) * r, 0, Math.sin(a) * r), 1, 0, 0, 0, 0);
-                }
-            });
-        }
+        final Vec3 g = pos.add(0, 0.15, 0);
+        Shows.snd(owner, "minecraft:block.tripwire.attach", 0.8f, 1.4f);
+        pTo(owner, l, "ENCHANTED_HIT", g, 30, 1.2, 0.05, 1.2, 0.1);
+        pTo(owner, l, "END_ROD", g.add(0, 0.6, 0), 14, 0.1, 0.7, 0.1, 0.02);
+        pTo(owner, l, "WITCH", g, 16, 1.0, 0.05, 1.0, 0.02);
     }
 
+    /** A steady glow only the owner can see, so you can find your own traps. */
     static void trapMark(ServerPlayer owner, ServerLevel l, Vec3 pos, double radius) {
         final Vec3 g = pos.add(0, 0.15, 0);
-        for (int i = 0; i < 8; i++) {
-            double a = i * Math.PI * 2 / 8;
-            pTo(owner, l, "ENCHANT", g.add(Math.cos(a) * radius * 0.6, 0, Math.sin(a) * radius * 0.6), 1, 0, 0.05, 0, 0);
-        }
-        pTo(owner, l, "SMALL_FLAME", g, 1, 0.1, 0, 0.1, 0);
+        pTo(owner, l, "ENCHANT", g.add(0, 0.5, 0), 8, radius * 0.5, 0.4, radius * 0.5, 0.2);
+        pTo(owner, l, "WITCH", g, 4, radius * 0.5, 0.05, radius * 0.5, 0);
+        pTo(owner, l, "END_ROD", g.add(0, 0.7, 0), 2, 0.05, 0.6, 0.05, 0.005);
     }
 
     static void trapTrigger(ServerLevel l, Vec3 pos, int type, boolean big) {
@@ -1332,6 +1303,12 @@ final class Fx {
             }
             case ILLUSION -> {
                 spiral(l, "ENCHANT", pos, 0.9, 2.4, 2, 10, ph);
+                if (t % 8 == 0) {
+                    for (int k = 0; k < 3; k++) {
+                        double a = ph * 0.5 + k * 2.094;
+                        figure(l, pos.add(Math.cos(a) * 1.7, 0, Math.sin(a) * 1.7), k == 0 ? "END_ROD" : "ENCHANT");
+                    }
+                }
                 if (t % 20 == 0) flicker(p);
             }
             case RIFT -> {
@@ -1342,32 +1319,139 @@ final class Fx {
         }
     }
 
-    /** Two flapping wings drawn with particles, following the player. */
+    /** One pair of dragon wings: bones, a membrane between them, and an edge back to the body. scale 1 = player size. */
+    static void wingPair(ServerLevel l, Vec3 base, Vec3 fwd, double scale, double flap, String bone, String skin) {
+        final Vec3 right = new Vec3(-fwd.z, 0, fwd.x);
+        final Vec3 up = new Vec3(0, 1, 0);
+        double[] spread = { 0.2, 0.55, 0.9, 1.25, 1.55 };
+        double[] len = { 1.6, 2.4, 2.7, 2.4, 1.7 };
+        for (int side = -1; side <= 1; side += 2) {
+            Vec3 shoulder = base.add(right.scale(0.2 * side * scale));
+            Vec3 prev = null;
+            for (int i = 0; i < 5; i++) {
+                double a = spread[i] + flap;
+                Vec3 dir = right.scale(side * Math.sin(a)).add(up.scale(Math.cos(a) * 0.9)).subtract(fwd.scale(0.5)).normalize();
+                Vec3 tip = shoulder.add(dir.scale(len[i] * scale));
+                line(l, bone, shoulder, tip, (int) (5 * scale) + 3);
+                if (prev != null) {
+                    line(l, skin, prev, tip, (int) (4 * scale) + 2);
+                    Vec3 m1 = shoulder.add(prev.subtract(shoulder).scale(0.5));
+                    Vec3 m2 = shoulder.add(tip.subtract(shoulder).scale(0.5));
+                    line(l, skin, m1, m2, (int) (3 * scale) + 2);
+                }
+                prev = tip;
+            }
+            line(l, skin, prev, base.add(0, -0.7 * scale, 0), (int) (4 * scale) + 2);
+        }
+    }
+
+    /** Dragon aura: big wings with a membrane, a swaying tail and drifting dragon breath. */
     static void wings(ServerPlayer p, int t) {
         ServerLevel l = Compat.level(p);
         Vec3 look = p.getLookAngle();
         Vec3 fwd = new Vec3(look.x, 0, look.z);
         if (fwd.lengthSqr() < 1e-4) fwd = new Vec3(0, 0, 1);
         fwd = fwd.normalize();
-        Vec3 right = new Vec3(-fwd.z, 0, fwd.x);
-        Vec3 up = new Vec3(0, 1, 0);
+        final Vec3 right = new Vec3(-fwd.z, 0, fwd.x);
         Vec3 base = p.position().add(0, 1.3, 0).subtract(fwd.scale(0.25));
         double flap = Math.sin(t * 0.35) * 0.45;
-        double[] spread = { 0.25, 0.7, 1.1, 1.45 };
-        double[] len = { 1.7, 2.3, 2.2, 1.6 };
-        for (int side = -1; side <= 1; side += 2) {
-            Vec3 shoulder = base.add(right.scale(0.2 * side));
-            Vec3 prev = null;
-            for (int i = 0; i < 4; i++) {
-                double a = spread[i] + flap;
-                Vec3 dir = right.scale(side * Math.sin(a)).add(up.scale(Math.cos(a) * 0.9)).subtract(fwd.scale(0.5)).normalize();
-                Vec3 tip = shoulder.add(dir.scale(len[i]));
-                line(l, "END_ROD", shoulder, tip, 5);
-                if (prev != null) line(l, "PORTAL", prev, tip, 5);
-                prev = tip;
-            }
+        wingPair(l, base, fwd, 1.0, flap, "END_ROD", "PORTAL");
+        Vec3 tail0 = p.position().add(0, 0.9, 0).subtract(fwd.scale(0.3));
+        Vec3 prevT = tail0;
+        for (int i = 1; i <= 7; i++) {
+            double sway = Math.sin(t * 0.25 - i * 0.6) * 0.18 * i;
+            Vec3 pt = tail0.subtract(fwd.scale(0.4 * i)).add(right.scale(sway)).add(0, -0.07 * i, 0);
+            line(l, i % 2 == 0 ? "WITCH" : "PORTAL", prevT, pt, 2);
+            prevT = pt;
         }
+        p(l, "DRAGON_BREATH", p.position().add(0, 0.8, 0), 2, 0.4, 0.5, 0.4, 0.01);
         p(l, "WITCH", p.position().add(0, 1, 0), 2, 0.4, 0.5, 0.4, 0);
+        if (t % 6 == 0) p(l, "REVERSE_PORTAL", base, 3, 0.2, 0.2, 0.2, 0.3);
+    }
+
+    /** Dragon ability: a ghostly dragon head opens its jaws and breathes a swirling cone of purple fire. */
+    static void dragonBreath(ServerPlayer p, ServerLevel l, Vec3 look) {
+        final Vec3 eye = p.getEyePosition();
+        final Vec3 fwd = look.normalize();
+        Vec3 r0 = new Vec3(-fwd.z, 0, fwd.x);
+        if (r0.lengthSqr() < 1e-4) r0 = new Vec3(1, 0, 0);
+        final Vec3 right = r0.normalize();
+        final Vec3 up = right.cross(fwd).normalize();
+        sound(l, eye, "minecraft:entity.ender_dragon.growl", 1.6f, 1.2f);
+        sound(l, eye, "minecraft:entity.ender_dragon.shoot", 1.4f, 0.9f);
+        final Vec3 head = eye.add(fwd.scale(1.6)).add(0, -0.2, 0);
+        for (int k = 0; k < 6; k++) {
+            final int kk = k;
+            later(kk, () -> {
+                double open = Math.min(1.0, kk / 3.0) * 0.55;
+                Vec3 snout = head.add(fwd.scale(1.4));
+                line(l, "PORTAL", head, snout.add(up.scale(open)), 5);
+                line(l, "PORTAL", head, snout.add(up.scale(-open)), 5);
+                line(l, "END_ROD", snout.add(up.scale(open)), snout.add(up.scale(open * 0.4)), 2);
+                p(l, "WITCH", head.add(right.scale(0.25)).add(up.scale(0.3)), 1, 0, 0, 0, 0);
+                p(l, "WITCH", head.add(right.scale(-0.25)).add(up.scale(0.3)), 1, 0, 0, 0, 0);
+                p(l, "REVERSE_PORTAL", head, 6, 0.3, 0.3, 0.3, 0.2);
+            });
+        }
+        for (int i = 1; i <= 18; i++) {
+            final int ii = i;
+            later(2 + i / 2, () -> {
+                Vec3 c = eye.add(fwd.scale(1.8 + ii * 0.55));
+                double rad = 0.15 + ii * 0.1;
+                for (int j = 0; j < 8; j++) {
+                    double a = j * Math.PI / 4 + ii * 0.5;
+                    Vec3 v = c.add(right.scale(Math.cos(a) * rad)).add(up.scale(Math.sin(a) * rad));
+                    p(l, "DRAGON_BREATH", v, 1, 0.05, 0.05, 0.05, 0.01);
+                    p(l, "PORTAL", v, 1, 0.1, 0.1, 0.1, 0.3);
+                }
+                p(l, "WITCH", c, 4, rad * 0.6, rad * 0.6, rad * 0.6, 0.02);
+                p(l, "END_ROD", c, 1, rad * 0.4, rad * 0.4, rad * 0.4, 0.02);
+            });
+        }
+        later(12, () -> p(l, "FLASH", eye.add(fwd.scale(10)), 1, 0, 0, 0, 0));
+    }
+
+    /** Dragon flourish: giant wings unfold overhead and beat, purple fire columns rise around the edge. */
+    static void dragonRoar(ServerLevel l, Vec3 g, double r, boolean ult) {
+        sound(l, g, "minecraft:entity.ender_dragon.growl", ult ? 2.0f : 1.2f, 0.8f);
+        sound(l, g, "minecraft:entity.ender_dragon.flap", 1.5f, 0.7f);
+        final Vec3 fwd = new Vec3(0, 0, 1);
+        final Vec3 base = g.add(0, ult ? 3.2 : 2.2, 0);
+        final double scale = ult ? 2.4 : 1.6;
+        final int frames = ult ? 8 : 5;
+        for (int k = 0; k < frames; k++) {
+            final int kk = k;
+            later(kk * 3, () -> wingPair(l, base, fwd, scale, Math.sin(kk * 0.9) * 0.4 + 0.2, "END_ROD", "PORTAL"));
+        }
+        final int n = ult ? 12 : 6;
+        for (int i = 0; i < n; i++) {
+            final Vec3 at = g.add(Math.cos(i * Math.PI * 2 / n) * r * 0.8, 0, Math.sin(i * Math.PI * 2 / n) * r * 0.8);
+            later(i, () -> {
+                column(l, "WITCH", at, 0.4, 5, 16);
+                column(l, "END_ROD", at, 0.1, 6, 10);
+                p(l, "REVERSE_PORTAL", at.add(0, 1, 0), 10, 0.3, 1.0, 0.3, 0.3);
+            });
+        }
+        expandingRing(l, "DRAGON_BREATH", g.add(0, 0.3, 0), r, 8, 36);
+        later(4, () -> expandingRing(l, "WITCH", g.add(0, 0.5, 0), r * 0.7, 8, 30));
+    }
+
+    /** Illusion flourish: glass mirrors rise around the caster, then shatter into flying shards. */
+    static void mirrorShatter(ServerLevel l, Vec3 c, boolean ult) {
+        sound(l, c, "minecraft:block.amethyst_block.resonate", 1.0f, 1.8f);
+        sound(l, c, "minecraft:entity.evoker.cast_spell", 1.2f, 1.6f);
+        final int n = ult ? 8 : 4;
+        final double rr = ult ? 4.5 : 2.6;
+        for (int i = 0; i < n; i++) {
+            final Vec3 at = c.add(Math.cos(i * Math.PI * 2 / n + 0.4) * rr, 0, Math.sin(i * Math.PI * 2 / n + 0.4) * rr);
+            later(i, () -> pillar(l, at, "minecraft:white_stained_glass", 0.9, 2.8, 3, 12, true));
+            later(18 + i, () -> {
+                sound(l, at, "minecraft:block.glass.break", 1.0f, 1.3f);
+                debris(l, at.add(0, 1, 0), "minecraft:glass", 8, 1.2, 2.5, 0.25, true);
+                p(l, "END_ROD", at.add(0, 1.4, 0), 20, 0.3, 0.8, 0.3, 0.15);
+                p(l, "ENCHANTED_HIT", at.add(0, 1.4, 0), 12, 0.4, 0.8, 0.4, 0.2);
+            });
+        }
     }
 
     // ================= Gravity, Gojo and Sukuna effects =================
@@ -2145,6 +2229,7 @@ final class Fx {
                 line(l, "END_ROD", g.add(0, 0.2, -r), g.add(0, 0.2, r), (int) (r * 4));
             }
             case DRAGON -> {
+                dragonRoar(l, g, r, ult);
                 for (int k = 0; k < 3; k++) disk(l, m, r * 0.7, Math.PI / 2.5 + k * 0.5, k, "PORTAL", 40);
                 spiral(l, "WITCH", g, 1.6, 5 * big, 3, 30, 0);
                 expandingRing(l, "WITCH", g.add(0, 0.2, 0), r, 6, 50);
@@ -2235,6 +2320,14 @@ final class Fx {
                 p(l, "ELECTRIC_SPARK", m, 50, r * 0.3, 1, r * 0.3, 0.4);
             }
             case ILLUSION -> {
+                mirrorShatter(l, g, ult);
+                for (int k = 0; k < 6; k++) {
+                    final int kk = k;
+                    later(kk * 3, () -> {
+                        ring(l, kk % 2 == 0 ? "ENCHANT" : "END_ROD", g.add(0, 0.2 + kk * 0.4, 0), 2 + kk * 1.2, 28);
+                        ring(l, "WITCH", g.add(0, 0.2 + kk * 0.4, 0), 1.5 + kk, 20);
+                    });
+                }
                 for (int k = 0; k < 4; k++) {
                     double a = k * Math.PI / 2 + 0.4;
                     Vec3 v = g.add(Math.cos(a) * 3, 0, Math.sin(a) * 3);
@@ -2303,6 +2396,12 @@ final class Fx {
                 }
                 spiral(l, "PORTAL", c, r * 0.6, 3, 2, 20, ph);
                 ring(l, "REVERSE_PORTAL", c.add(0, 0.1, 0), r, 24);
+                p(l, "DRAGON_BREATH", c.add(0, 0.5, 0), 10, r * 0.6, 0.6, r * 0.6, 0.02);
+                spiral(l, "DRAGON_BREATH", c, r * 0.9, 2.5, 2, 16, -ph);
+                if (t % 10 == 0) {
+                    double aa = R.nextDouble() * Math.PI * 2, dd = r * 0.8 * Math.sqrt(R.nextDouble());
+                    column(l, "END_ROD", new Vec3(c.x + Math.cos(aa) * dd, c.y, c.z + Math.sin(aa) * dd), 0.1, 5, 10);
+                }
             }
             case GRAVITY -> blackHole(l, c, r, t);
         }

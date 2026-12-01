@@ -183,6 +183,7 @@ final class Extras {
         }
         actionbar(p, "JOKER: " + JOKER_NAMES[pick] + (good ? "" : (pick == 6 ? "  (nothing)" : "  (ouch)")), good ? "gold" : "red");
         Fx.jokerCard(l, p.position(), pick, good);
+        Shows.card(p, pick, JOKER_NAMES[pick], good);
         return true;
     }
 
@@ -218,15 +219,13 @@ final class Extras {
         }
         final int[] stops = { 24, 36, 48 };
         final String gold = "gold";
-        for (int f = 0; f <= 50; f += 2) {
+        final Shows.SlotMachine sm = Shows.slotMachine(p, fin, kind, stops);
+        for (int f = 0; f <= 52; f += 2) {
             final int frame = f;
             Fx.later(f, () -> {
                 if (!ok(p)) return;
-                String[] shown = new String[3];
-                for (int i = 0; i < 3; i++) shown[i] = frame >= stops[i] ? REELS[fin[i]] : REELS[R.nextInt(REELS.length)];
-                actionbar(p, "[ " + shown[0] + " | " + shown[1] + " | " + shown[2] + " ]", frame >= 48 ? (kind == 2 ? gold : (kind == 1 ? "green" : "red")) : "yellow");
                 boolean stop = frame == stops[0] || frame == stops[1] || frame == stops[2];
-                Fx.sound(l, p.position(), stop ? "minecraft:block.note_block.pling" : "minecraft:block.note_block.hat", stop ? 1.4f : 0.8f, stop ? 1.0f + frame * 0.012f : 1.6f);
+                if (frame > 0) sm.frame(frame);
                 Fx.slotSpin(l, p.position(), frame, stop);
             });
         }
@@ -387,10 +386,17 @@ final class Extras {
         int now = PowerEngine.now();
         double[] cur = stance.get(p.getUUID());
         double stored = cur == null ? 0 : cur[1];
-        stance.put(p.getUUID(), new double[] { now + ticks(s.ultimateDuration > 0 ? s.ultimateDuration : 12), stored, 3.0, 1 });
-        PowerEngine.tell(p, "DISCHARGE: every hit you take is stored and tripled.", ChatFormatting.YELLOW);
+        stance.put(p.getUUID(), new double[] { now + ticks(s.ultimateDuration > 0 ? s.ultimateDuration : 12), stored, 2.0, 1 });
+        PowerEngine.tell(p, "DISCHARGE: every hit you take is stored and doubled.", ChatFormatting.YELLOW);
         Fx.overloadOn(Compat.level(p), p.position());
         return true;
+    }
+
+    /** Most damage one release can do. The old defaults (40 and 60) were far too strong, so they count as the new ones. */
+    private static double ovCap(PowerSettings s, boolean ult) {
+        double v = ult ? s.ultimateDamage : s.abilityDamage;
+        if (v <= 0 || (!ult && v >= 40) || (ult && v >= 60)) return ult ? 24 : 14;
+        return v;
     }
 
     /** Called from PowerEngine.afterDamage for every hit a player takes. */
@@ -399,9 +405,9 @@ final class Extras {
         if (st == null || taken <= 0) return;
         if (PowerEngine.powerOf(victim) != Power.OVERLOAD) return;
         PowerSettings s = PowerEngine.config.settings(Power.OVERLOAD);
-        double cap = (st[3] > 0 ? (s.ultimateDamage > 0 ? s.ultimateDamage : 60) : (s.abilityDamage > 0 ? s.abilityDamage : 40)) / st[2];
+        double cap = ovCap(s, st[3] > 0) / st[2];
         st[1] = Math.min(cap, st[1] + taken);
-        victim.heal((float) (taken * (st[3] > 0 ? 0.5 : 0.35)));
+        victim.heal((float) (taken * (st[3] > 0 ? 0.35 : 0.25)));
         Fx.overloadAbsorb(Compat.level(victim), victim.position(), st[1] / Math.max(1, cap));
     }
 
@@ -409,7 +415,7 @@ final class Extras {
         PowerSettings s = PowerEngine.config.settings(Power.OVERLOAD);
         ServerLevel l = Compat.level(p);
         boolean ult = st[3] > 0;
-        double cap = ult ? (s.ultimateDamage > 0 ? s.ultimateDamage : 60) : (s.abilityDamage > 0 ? s.abilityDamage : 40);
+        double cap = ovCap(s, ult);
         double radius = ult ? (s.ultimateRadius > 0 ? s.ultimateRadius : 10) : (s.abilityRadius > 0 ? s.abilityRadius : 7);
         float dmg = (float) Math.min(cap, st[1] * st[2]);
         if (dmg < 2f) {
@@ -442,7 +448,7 @@ final class Extras {
                     it.remove();
                     continue;
                 }
-                if (t % 12 == 0 && Compat.level(owner) == tr.level) Fx.trapMark(owner, tr.level, tr.pos, tr.radius);
+                if (t % 8 == 0 && Compat.level(owner) == tr.level) Fx.trapMark(owner, tr.level, tr.pos, tr.radius);
                 List<LivingEntity> hit = Abilities.targetsAround(owner, tr.level, tr.pos, tr.radius);
                 LivingEntity victim = null;
                 for (LivingEntity e : hit) {
@@ -474,7 +480,7 @@ final class Extras {
                 }
                 if (t % 4 == 0) {
                     PowerSettings s = PowerEngine.config.settings(Power.OVERLOAD);
-                    double cap = (st[3] > 0 ? (s.ultimateDamage > 0 ? s.ultimateDamage : 60) : (s.abilityDamage > 0 ? s.abilityDamage : 40)) / st[2];
+                    double cap = ovCap(s, st[3] > 0) / st[2];
                     Fx.overloadCharge(Compat.level(p), p.position(), st[1] / Math.max(1, cap), t);
                 }
                 if (t % 10 == 0) {

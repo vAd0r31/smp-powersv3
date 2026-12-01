@@ -43,6 +43,25 @@ final class AdminGui {
         default String theme() { return themeFor(title()); }
     }
 
+    /** A second color that goes well next to a page color. */
+    static String accentFor(String t) {
+        return switch (t) {
+            case "PURPLE" -> "MAGENTA";
+            case "MAGENTA" -> "PURPLE";
+            case "LIGHT_BLUE" -> "CYAN";
+            case "CYAN" -> "LIGHT_BLUE";
+            case "BLUE" -> "LIGHT_BLUE";
+            case "LIME" -> "GREEN";
+            case "GREEN" -> "LIME";
+            case "ORANGE" -> "YELLOW";
+            case "YELLOW" -> "ORANGE";
+            case "RED" -> "ORANGE";
+            case "PINK" -> "MAGENTA";
+            case "WHITE" -> "LIGHT_GRAY";
+            default -> "WHITE";
+        };
+    }
+
     /** Border color of a page, picked from its title. */
     static String themeFor(String title) {
         String t = title.toLowerCase(Locale.ROOT);
@@ -80,16 +99,37 @@ final class AdminGui {
     private static final java.util.Map<String, Item> ITEMS = new java.util.HashMap<>();
 
     /** An item looked up by its field name in Items (so a missing one falls back instead of breaking the build). */
+    private static java.util.Map<String, Item> byPath;
+
+    /** Looks an item up by its registry name (the real list of items in the game), so it never depends on field names. */
+    static Item byName(String path) {
+        if (byPath == null) {
+            byPath = new java.util.HashMap<>();
+            try {
+                for (Item it : net.minecraft.core.registries.BuiltInRegistries.ITEM) {
+                    String k = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(it).toString();
+                    byPath.put(k.startsWith("minecraft:") ? k.substring(10) : k, it);
+                }
+            } catch (Throwable t) {
+                PowersMod.LOGGER.warn("item list lookup failed", t);
+            }
+        }
+        return byPath.get(path.toLowerCase(Locale.ROOT));
+    }
+
     static Item named(String field, Item fallback) {
         Item cached = ITEMS.get(field);
         if (cached != null) return cached;
-        Item found = fallback;
-        try {
-            Object o = Items.class.getField(field).get(null);
-            if (o instanceof Item it) found = it;
-        } catch (Throwable ignored) {
-            // use the fallback
+        Item found = byName(field);
+        if (found == null) {
+            try {
+                Object o = Items.class.getField(field).get(null);
+                if (o instanceof Item it) found = it;
+            } catch (Throwable ignored) {
+                // use the fallback
+            }
         }
+        if (found == null) found = fallback;
         ITEMS.put(field, found);
         return found;
     }
@@ -105,13 +145,13 @@ final class AdminGui {
         return s;
     }
 
-    private static ItemStack filler(String color) {
-        ItemStack s = new ItemStack(named(color + "_STAINED_GLASS_PANE", Items.PAPER));
+    static ItemStack filler(String color) {
+        ItemStack s = new ItemStack(named(color + "_STAINED_GLASS_PANE", named("GLASS_PANE", Items.IRON_BARS)));
         s.set(DataComponents.CUSTOM_NAME, Component.literal(" "));
         return s;
     }
 
-    private static Page pagePw(String title, Power pw, Consumer<Menu> r) {
+    static Page pagePw(String title, Power pw, Consumer<Menu> r) {
         final String th = paneFor(pw.color);
         return new Page() {
             @Override public String title() { return title; }
@@ -136,7 +176,7 @@ final class AdminGui {
         return out.toArray(new String[0]);
     }
 
-    private static Page page(String title, Consumer<Menu> r) {
+    static Page page(String title, Consumer<Menu> r) {
         return new Page() {
             @Override public String title() { return title; }
             @Override public void render(Menu m) { r.accept(m); }
@@ -181,11 +221,19 @@ final class AdminGui {
         /** Colored glass frame and a dark background behind every page. */
         void decorate() {
             ItemStack edge = filler(page.theme());
+            ItemStack edge2 = filler(accentFor(page.theme()));
             ItemStack back = filler("BLACK");
+            ItemStack dim = filler("GRAY");
             for (int i = 0; i < 54; i++) {
                 if (!box.getItem(i).isEmpty()) continue;
                 boolean border = i < 9 || i >= 45 || i % 9 == 0 || i % 9 == 8;
-                box.setItem(i, (border ? edge : back).copy());
+                int row = i / 9, col = i % 9;
+                boolean corner = (row == 0 || row == 5) && (col == 0 || col == 8);
+                ItemStack pick;
+                if (corner) pick = edge2;
+                else if (border) pick = ((row + col) % 2 == 0) ? edge : edge2;
+                else pick = (row + col) % 2 == 0 ? back : dim;
+                box.setItem(i, pick.copy());
             }
         }
 
@@ -302,7 +350,7 @@ final class AdminGui {
         return s;
     }
 
-    private static ChatFormatting loreColor(String x) {
+    static ChatFormatting loreColor(String x) {
         if (x.startsWith("Click") || x.startsWith("Use ")) return ChatFormatting.YELLOW;
         if (x.startsWith("SECRET") || x.startsWith("PERMANENT")) return ChatFormatting.LIGHT_PURPLE;
         if (x.startsWith("Ability:")) return ChatFormatting.AQUA;
@@ -344,7 +392,7 @@ final class AdminGui {
         };
     }
 
-    private static ChatFormatting colorFor(Power pw) {
+    static ChatFormatting colorFor(Power pw) {
         return pw.hidden() ? ChatFormatting.LIGHT_PURPLE : ChatFormatting.AQUA;
     }
 
@@ -370,7 +418,7 @@ final class AdminGui {
         return sb.toString();
     }
 
-    private static void back(Menu m, Page to) {
+    static void back(Menu m, Page to) {
         m.put(49, icon(Items.ARROW, ChatFormatting.YELLOW, "Back"), (v, b, sh) -> m.go(to));
     }
 
@@ -428,6 +476,9 @@ final class AdminGui {
                     "Gojo, Sukuna, Enhancer and more.", "Give them to a player here."), (v, b, sh) -> m.go(secretPage()));
             m.put(20, glint(icon(Items.BOOKSHELF, ChatFormatting.AQUA, "Ability guide",
                     "Every power: what the ability and", "ultimate do, plus the numbers.")), (v, b, sh) -> m.go(guidePage()));
+            m.put(24, glint(icon(Items.TOTEM_OF_UNDYING, ChatFormatting.GOLD, "Reroll everyone",
+                    "Pick which powers can show up,", "then reroll every player with an animation.", "Resets everyone to level 1.")),
+                    (v, b, sh) -> m.go(RerollAll.controlPage()));
             m.put(28, icon(Items.WRITABLE_BOOK, ChatFormatting.YELLOW, "Save now", "Writes config.json and players.json."),
                     (v, b, sh) -> {
                         saveAll();
@@ -548,10 +599,10 @@ final class AdminGui {
         });
     }
 
-    private static final int[] GRID_SLOTS = { 10, 11, 12, 13, 14, 15, 16, 19, 20, 21, 22, 23, 24, 25, 28, 29, 30, 31, 32, 33, 34, 37, 38, 39, 40, 41, 42, 43 };
+    static final int[] GRID_SLOTS = { 10, 11, 12, 13, 14, 15, 16, 19, 20, 21, 22, 23, 24, 25, 28, 29, 30, 31, 32, 33, 34, 37, 38, 39, 40, 41, 42, 43 };
 
     /** includeHidden = false shows only powers that can be rolled; secret ones live on the Secret powers page. */
-    private static void powerGrid(Menu m, boolean includeHidden, java.util.function.Function<Power, Act> onClick) {
+    static void powerGrid(Menu m, boolean includeHidden, java.util.function.Function<Power, Act> onClick) {
         int slot = 0;
         for (Power pw : Power.values()) {
             if (pw.hidden() && !includeHidden) continue;
@@ -560,7 +611,7 @@ final class AdminGui {
         }
     }
 
-    private static ItemStack powerIcon(Power pw) {
+    static ItemStack powerIcon(Power pw) {
         List<String> lore = new ArrayList<>();
         if (Jujutsu.is(pw)) {
             String[] names = Jujutsu.slotNames(pw);
@@ -631,7 +682,7 @@ final class AdminGui {
 
     // ================= ability guide: every ability and ultimate =================
 
-    private static final java.util.Map<Power, String[]> DESC = new java.util.EnumMap<>(Power.class);
+    static final java.util.Map<Power, String[]> DESC = new java.util.EnumMap<>(Power.class);
 
     static {
         DESC.put(Power.TIDE, new String[] { "Dash forward on a burst of water.",
@@ -661,10 +712,10 @@ final class AdminGui {
         DESC.put(Power.METEOR, new String[] { "Meteor Strike: a meteor lands where you look after 1.5 seconds.", "Meteor Shower: meteors rain around you and on nearby enemies for 10s." });
         DESC.put(Power.JOKER, new String[] { "Wild Card: draws a random card: speed, regen, strength, shield, smash, trick... or a backfire.", "Jackpot: a slot machine. 7-7-7 is a huge buff and blast, pairs are decent, a bust hurts you." });
         DESC.put(Power.GAMBIT, new String[] { "Set Trap: a hidden trap that springs on the first enemy who steps on it.", "Minefield: scatters 14 hidden traps around you." });
-        DESC.put(Power.OVERLOAD, new String[] { "Absorb: for 8s every hit you take is stored (and partly healed), then released as a blast.", "Discharge: stores triple damage for 12s and releases one huge blast." });
+        DESC.put(Power.OVERLOAD, new String[] { "Absorb: for 8s every hit you take is stored (and partly healed), then released as a blast (max 14).", "Discharge: stores double damage for 12s and releases one big blast (max 24)." });
     }
 
-    private static String[] numbers(Power pw, boolean ult) {
+    static String[] numbers(Power pw, boolean ult) {
         PowerSettings s = PowerEngine.config.settings(pw);
         List<String> out = new ArrayList<>();
         if (!ult) {
@@ -682,7 +733,7 @@ final class AdminGui {
         return out.toArray(new String[0]);
     }
 
-    private static String[] join(String[] a, String... b) {
+    static String[] join(String[] a, String... b) {
         List<String> l = new ArrayList<>(List.of(a));
         l.add("");
         l.addAll(List.of(b));

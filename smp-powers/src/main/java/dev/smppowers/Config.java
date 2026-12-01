@@ -56,6 +56,10 @@ public class Config {
     public boolean effects = true;              // particles, flying rocks, sounds for abilities
     public boolean hudIcons = true;             // needs the resource pack, turn off if you don't use it
 
+    // /rerollall: which powers can be drawn (empty = every normal power) and the crafting recipes shown in /imperium
+    public List<String> rerollPool = new ArrayList<>();
+    public Map<String, List<String>> recipes = new LinkedHashMap<>();
+
     public Map<String, Integer> powerWeights = new LinkedHashMap<>();
     public Map<String, PowerSettings> powers = new LinkedHashMap<>();
 
@@ -98,6 +102,14 @@ public class Config {
             powers.computeIfAbsent(p.id(), k -> PowerSettings.defaultsFor(p));
             powerWeights.putIfAbsent(p.id(), 1);
         }
+        if (rerollPool == null) rerollPool = new ArrayList<>();
+        if (recipes == null) recipes = new LinkedHashMap<>();
+        // Recipes are only for the /imperium info screen. Slots left empty can be set by holding the item in /imperium > Recipes.
+        recipes.computeIfAbsent("essence", k -> new ArrayList<>(java.util.Arrays.asList(
+                "", "minecraft:netherite_scrap", "", "minecraft:netherite_scrap", "", "minecraft:netherite_scrap", "", "minecraft:netherite_scrap", "")));
+        recipes.computeIfAbsent("reroll", k -> new ArrayList<>(java.util.Arrays.asList(
+                "", "", "", "smppowers:essence", "minecraft:recovery_compass", "smppowers:essence", "", "", "")));
+        for (List<String> r : recipes.values()) while (r.size() < 9) r.add("");
         if (maxLevel < 1) maxLevel = 1;
         if (ultimateMinLevel < 1) ultimateMinLevel = 1;
     }

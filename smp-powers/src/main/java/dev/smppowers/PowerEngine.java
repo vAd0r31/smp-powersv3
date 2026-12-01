@@ -144,6 +144,10 @@ final class PowerEngine {
     }
 
     static void assignPower(ServerPlayer p, Power power) {
+        assignPower(p, power, true);
+    }
+
+    static void assignPower(ServerPlayer p, Power power, boolean tidePopup) {
         PlayerData d = data(p);
         d.power = power.id();
         d.charge = 0;
@@ -157,7 +161,7 @@ final class PowerEngine {
         Jujutsu.clearAndRestore(p);
         removeTridentBoost(p);
         store.save();
-        if (power == Power.TIDE) Fx.later(40, () -> {
+        if (power == Power.TIDE && tidePopup) Fx.later(40, () -> {
             if (p.isRemoved() || powerOf(p) != Power.TIDE || data(p).tideUltimate != null) return;
             AdminGui.openTideChoice(p);
         });
@@ -289,6 +293,16 @@ final class PowerEngine {
             tell(p, "You got the " + chosen.display + " power! Use /ability. /power info shows everything.", ChatFormatting.GOLD);
         }
         d.level = Math.max(1, Math.min(config.maxLevel, d.level));
+        if (d.reveal) {
+            d.reveal = false;
+            store.save();
+            final Power got = Power.byId(d.power);
+            if (got != null) Fx.later(60, () -> {
+                if (p.isRemoved()) return;
+                tell(p, "A global reroll happened while you were away. You are level 1 with a new power!", ChatFormatting.GOLD);
+                Shows.reveal(p, got);
+            });
+        }
     }
 
     static void onLeave(ServerPlayer p) {

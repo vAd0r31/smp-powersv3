@@ -42,6 +42,10 @@ final class DataStore {
         return map.computeIfAbsent(id.toString(), k -> new PlayerData());
     }
 
+    Map<String, PlayerData> all() {
+        return map;
+    }
+
     PlayerData peek(UUID id) {
         return map.get(id.toString());
     }
