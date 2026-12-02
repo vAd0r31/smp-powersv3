@@ -287,6 +287,7 @@ final class PowerEngine {
         Fx.cmd("attribute " + p.getUUID() + ENH_ATTR + "remove smppowers:enhancer_speed");
         Fx.cmd("attribute " + p.getUUID() + ENH_ATTR + "remove smppowers:tide_trident");
         PlayerData d = data(p);
+        d.name = p.getName().getString();
         if (Power.byId(d.power) == null) {
             Power chosen = randomPower(null);
             assignPower(p, chosen);
@@ -299,7 +300,7 @@ final class PowerEngine {
             final Power got = Power.byId(d.power);
             if (got != null) Fx.later(60, () -> {
                 if (p.isRemoved()) return;
-                tell(p, "A global reroll happened while you were away. You are level 1 with a new power!", ChatFormatting.GOLD);
+                tell(p, "A global reroll happened while you were away. You are level " + d.level + " with a new power!", ChatFormatting.GOLD);
                 Shows.reveal(p, got);
             });
         }
@@ -307,6 +308,7 @@ final class PowerEngine {
 
     static void onLeave(ServerPlayer p) {
         UUID id = p.getUUID();
+        Staff.onLeave(p);
         ultimates.remove(id);
         enhanced.remove(id);
         Extras.clear(id);
@@ -329,6 +331,7 @@ final class PowerEngine {
     static void tick(MinecraftServer s) {
         int t = s.getTickCount();
         Extras.tick(s, t);
+        Staff.tick(s, t);
         for (ServerPlayer p : s.getPlayerList().getPlayers()) {
             if (!p.isAlive()) continue;
             Power power = powerOf(p);
@@ -564,6 +567,7 @@ final class PowerEngine {
 
     /** Returns false to cancel the damage (immunities). */
     static boolean allowDamage(LivingEntity entity, DamageSource source, float amount) {
+        if (source.getEntity() instanceof ServerPlayer wa && Staff.weaponBlocked(wa, source)) return false;
         // Enhancer ultimate: shields are knocked down before they can block
         if (source.getEntity() instanceof ServerPlayer ee && ee != entity && entity.isBlocking()) {
             Active ea0 = ultimates.get(ee.getUUID());
@@ -747,6 +751,7 @@ final class PowerEngine {
 
     static void addCharge(ServerPlayer p, int amount) {
         PlayerData d = data(p);
+        if (amount > 0 && Staff.eventIs("doublecharge")) amount *= 2;
         d.charge = Math.max(0, Math.min(100, d.charge + amount));
     }
 
@@ -755,6 +760,10 @@ final class PowerEngine {
             ultimates.remove(victim.getUUID());
             Jujutsu.clear(victim.getUUID());
             slams.remove(victim.getUUID());
+            if (Staff.duelDeath(victim)) {
+                store.save();
+                return;
+            }
             PlayerData vd = data(victim);
             vd.charge = Math.max(0, config.chargeAfterDeath);
             if (source.getEntity() instanceof ServerPlayer killer && killer != victim) {
@@ -795,6 +804,7 @@ final class PowerEngine {
             return;
         }
         killPairs.put(key, nowMs);
+        kd.kills++;
 
         addCharge(killer, config.killCharge);
 

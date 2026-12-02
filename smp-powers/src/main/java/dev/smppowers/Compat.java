@@ -32,6 +32,28 @@ final class Compat {
         disableShield(e, 100);
     }
 
+    /** Puts an item on the hotbar cooldown (the grey sweep). Best effort across versions. */
+    static void itemCooldown(net.minecraft.server.level.ServerPlayer p, net.minecraft.world.item.ItemStack stack, int ticks) {
+        if (ticks <= 0 || stack.isEmpty()) return;
+        try {
+            Object cd = p.getClass().getMethod("getCooldowns").invoke(p);
+            for (java.lang.reflect.Method m : cd.getClass().getMethods()) {
+                if (!m.getName().equals("addCooldown") || m.getParameterCount() != 2 || m.getParameterTypes()[1] != int.class) continue;
+                Class<?> t0 = m.getParameterTypes()[0];
+                if (t0.isAssignableFrom(net.minecraft.world.item.ItemStack.class)) {
+                    m.invoke(cd, stack, ticks);
+                    return;
+                }
+                if (t0 == net.minecraft.world.item.Item.class) {
+                    m.invoke(cd, stack.getItem(), ticks);
+                    return;
+                }
+            }
+        } catch (Throwable ignored) {
+            // the grey sweep is only a nicety
+        }
+    }
+
     /** Lowers a raised shield. With ticks > 0 the shield also stays on cooldown that long. Best effort across versions. */
     static void disableShield(LivingEntity e, int ticks) {
         net.minecraft.world.item.ItemStack shield = e.getUseItem();

@@ -60,6 +60,13 @@ public class Config {
     public List<String> rerollPool = new ArrayList<>();
     public Map<String, List<String>> recipes = new LinkedHashMap<>();
 
+    // Mace and spear cooldowns (separate, in seconds, 0 = no cooldown). Set with /weaponcd.
+    public boolean weaponCdEnabled = true;
+    public double maceCooldown = 0;
+    public double spearCooldown = 0;
+    public List<String> weaponCdExempt = new ArrayList<>();
+
+    public int rerollStartLevel = 1;   // level everyone gets from /rerollall
     public int sheetVersion = 0;   // 1 = every normal power was set to the numbers in the Discord power sheet
 
     public Map<String, Integer> powerWeights = new LinkedHashMap<>();
@@ -116,6 +123,7 @@ public class Config {
             if (ov.ultimateDamage <= 0 || ov.ultimateDamage >= 24) ov.ultimateDamage = 12;
         }
         if (rerollPool == null) rerollPool = new ArrayList<>();
+        if (weaponCdExempt == null) weaponCdExempt = new ArrayList<>();
         if (recipes == null) recipes = new LinkedHashMap<>();
         // Recipes are only for the /imperium info screen. Slots left empty can be set by holding the item in /imperium > Recipes.
         recipes.computeIfAbsent("essence", k -> new ArrayList<>(java.util.Arrays.asList(
@@ -124,6 +132,7 @@ public class Config {
                 "", "", "", "smppowers:essence", "minecraft:recovery_compass", "smppowers:essence", "", "", "")));
         for (List<String> r : recipes.values()) while (r.size() < 9) r.add("");
         if (maxLevel < 1) maxLevel = 1;
+        rerollStartLevel = Math.max(1, Math.min(maxLevel, rerollStartLevel));
         if (ultimateMinLevel < 1) ultimateMinLevel = 1;
     }
 

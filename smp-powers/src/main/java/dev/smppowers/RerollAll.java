@@ -10,7 +10,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 
-/** /rerollall: everyone gets a new random power from a chosen pool and goes back to level 1 (offline players too). */
+/** /rerollall: everyone gets a new random power from a chosen pool and goes to a chosen start level, 1 by default (offline players too). */
 final class RerollAll {
     private RerollAll() {}
 
@@ -92,16 +92,27 @@ final class RerollAll {
                     setPool(new ArrayList<>(List.of(Power.values())));
                     m.refresh();
                 });
+                int sl = PowerEngine.config.rerollStartLevel;
+                m.put(48, AdminGui.glint(AdminGui.icon(Items.EXPERIENCE_BOTTLE, ChatFormatting.GREEN, "START LEVEL: " + sl,
+                        "Everyone starts at this level after the reroll.", "Click: +1 (back to 1 after " + PowerEngine.config.maxLevel + ")", "Shift-click: -1")), (v, b, sh) -> {
+                            armed[0] = false;
+                            int max = PowerEngine.config.maxLevel;
+                            int cur = PowerEngine.config.rerollStartLevel;
+                            cur = sh ? (cur <= 1 ? max : cur - 1) : (cur >= max ? 1 : cur + 1);
+                            PowerEngine.config.rerollStartLevel = cur;
+                            PowerEngine.config.save();
+                            m.refresh();
+                        });
                 m.put(51, AdminGui.icon(Items.ARROW, ChatFormatting.YELLOW, "Back"), (v, b, sh) -> m.go(AdminGui.mainPage()));
                 if (!armed[0]) {
                     m.put(49, AdminGui.glint(AdminGui.icon(Items.EMERALD_BLOCK, ChatFormatting.GREEN, "START",
-                            "Everyone gets a new random power.", "Everyone goes back to level 1.", "", "Click, then click again to confirm.")), (v, b, sh) -> {
+                            "Everyone gets a new random power.", "Everyone is set to level " + PowerEngine.config.rerollStartLevel + ".", "", "Click, then click again to confirm.")), (v, b, sh) -> {
                                 armed[0] = true;
                                 m.refresh();
                             });
                 } else {
                     m.put(49, AdminGui.glint(AdminGui.icon(Items.REDSTONE_BLOCK, ChatFormatting.RED, "CLICK AGAIN TO CONFIRM",
-                            "This resets EVERY player to level 1", "(online and offline) and cannot be undone.")), (v, b, sh) -> {
+                            "This sets EVERY player to level " + PowerEngine.config.rerollStartLevel, "(online and offline) and cannot be undone.")), (v, b, sh) -> {
                                 armed[0] = false;
                                 m.navigated = true;
                                 if (PowerEngine.server != null) PowerEngine.server.execute(() -> {
@@ -127,7 +138,12 @@ final class RerollAll {
 
     /** Rerolls everyone saved in players.json. Online players see the animation, offline players see it when they join. */
     static void run(ServerPlayer admin) {
+        run(admin, PowerEngine.config.rerollStartLevel);
+    }
+
+    static void run(ServerPlayer admin, int startLevel) {
         if (PowerEngine.server == null) return;
+        final int lvl = Math.max(1, Math.min(PowerEngine.config.maxLevel, startLevel));
         List<Power> pool = pool();
         int online = 0, offline = 0;
         List<Object[]> shows = new ArrayList<>();
@@ -143,12 +159,12 @@ final class RerollAll {
             ServerPlayer sp = PowerEngine.server.getPlayerList().getPlayer(id);
             if (sp != null) {
                 PowerEngine.assignPower(sp, pw, false);
-                PowerEngine.data(sp).level = 1;
+                PowerEngine.data(sp).level = lvl;
                 shows.add(new Object[] { sp, pw });
                 online++;
             } else {
                 d.power = pw.id();
-                d.level = 1;
+                d.level = lvl;
                 d.charge = 0;
                 d.abilityReadyAt = 0;
                 d.tideUltimate = null;
@@ -165,7 +181,7 @@ final class RerollAll {
             Shows.reveal(sp, pw);
         }
         if (admin != null) {
-            PowerEngine.tell(admin, "Rerolled " + online + " online and " + offline + " offline players. Everyone is level 1.", ChatFormatting.GREEN);
+            PowerEngine.tell(admin, "Rerolled " + online + " online and " + offline + " offline players. Everyone is level " + lvl + ".", ChatFormatting.GREEN);
         }
     }
 }

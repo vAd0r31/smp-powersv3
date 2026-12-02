@@ -89,6 +89,7 @@ final class Abilities {
 
     /** /domain: the domain expansion, same command for Gojo and Sukuna. */
     static boolean castDomain(ServerPlayer p) {
+        if (Staff.frozenBlock(p)) return false;
         Power power = PowerEngine.powerOf(p);
         if (power == null || !Jujutsu.is(power)) {
             PowerEngine.tell(p, "Only Gojo and Sukuna have a domain expansion.", ChatFormatting.GRAY);
@@ -103,6 +104,7 @@ final class Abilities {
 
     /** /ability <slot>. Slot 1 is the normal ability; Gojo and Sukuna also have slots 2 to 4. */
     static boolean castSlot(ServerPlayer p, int slot) {
+        if (Staff.frozenBlock(p)) return false;
         if (slot <= 1) return cast(p);
         Power power = PowerEngine.powerOf(p);
         if (power == null) {
@@ -122,6 +124,7 @@ final class Abilities {
 
     /** Returns true if the ability was used. */
     static boolean cast(ServerPlayer p) {
+        if (Staff.frozenBlock(p)) return false;
         Power power = PowerEngine.powerOf(p);
         if (power == null) {
             PowerEngine.tell(p, "You have no power yet.", ChatFormatting.RED);
@@ -318,6 +321,7 @@ final class Abilities {
     }
 
     static boolean ultimate(ServerPlayer p) {
+        if (Staff.frozenBlock(p)) return false;
         Power power = PowerEngine.powerOf(p);
         if (power == null) {
             PowerEngine.tell(p, "You have no power yet.", ChatFormatting.RED);

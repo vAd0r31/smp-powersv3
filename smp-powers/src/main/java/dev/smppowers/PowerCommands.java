@@ -56,7 +56,13 @@ final class PowerCommands {
         }).then(Commands.literal("now").executes(ctx -> {
             RerollAll.run(ctx.getSource().getPlayer());
             return 1;
-        })));
+        }).then(Commands.argument("level", IntegerArgumentType.integer(1, 100)).executes(ctx -> {
+            int lv = IntegerArgumentType.getInteger(ctx, "level");
+            PowerEngine.config.rerollStartLevel = Math.max(1, Math.min(PowerEngine.config.maxLevel, lv));
+            PowerEngine.config.save();
+            RerollAll.run(ctx.getSource().getPlayer());
+            return 1;
+        }))));
 
         d.register(Commands.literal("ultimate").executes(ctx -> {
             ServerPlayer p = ctx.getSource().getPlayerOrException();
@@ -153,10 +159,12 @@ final class PowerCommands {
             return ok(ctx, "Reloaded config.json and players.json.");
         }));
 
+        Staff.addTo(power);
+        Staff.registerRoots(d);
         d.register(power);
     }
 
-    private static void info(ServerPlayer viewer, ServerPlayer p) {
+    static void info(ServerPlayer viewer, ServerPlayer p) {
         Power pw = PowerEngine.powerOf(p);
         PlayerData data = PowerEngine.data(p);
         if (pw == null) {

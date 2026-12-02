@@ -97,7 +97,7 @@ final class Shows {
             @Override
             void draw(AdminGui.Menu m) {
                 if (st[1] == 0) {
-                    m.put(4, AdminGui.glint(AdminGui.icon(Items.NETHER_STAR, ChatFormatting.GOLD, "REROLLING...", "Your level is reset to 1.", "Good luck!")), null);
+                    m.put(4, AdminGui.glint(AdminGui.icon(Items.NETHER_STAR, ChatFormatting.GOLD, "REROLLING...", "Your level is set by the reroll.", "Good luck!")), null);
                     for (int c = 0; c < 9; c++) {
                         Power pw = strip.get(st[0] + c);
                         boolean mid = c == 4;
@@ -109,7 +109,7 @@ final class Shows {
                 } else {
                     Power pw = result;
                     String[] d = AdminGui.DESC.getOrDefault(pw, new String[] { pw.abilityName, pw.ultimateName });
-                    m.put(13, AdminGui.glint(AdminGui.icon(Items.NETHER_STAR, ChatFormatting.GOLD, "YOUR NEW POWER", "Level 1. Collect Imperium Essence to level up.")), null);
+                    m.put(13, AdminGui.glint(AdminGui.icon(Items.NETHER_STAR, ChatFormatting.GOLD, "YOUR NEW POWER", "Level " + PowerEngine.data(viewer).level + ". Collect Imperium Essence to level up.")), null);
                     m.put(22, AdminGui.powerIcon(pw), null);
                     m.put(29, AdminGui.icon(AdminGui.itemFor(pw), ChatFormatting.AQUA, "Ability: " + pw.abilityName, AdminGui.wrap(d[0], 32)), null);
                     m.put(33, AdminGui.icon(Items.NETHER_STAR, ChatFormatting.GOLD, "Ultimate: " + pw.ultimateName, AdminGui.wrap(d[1], 32)), null);
