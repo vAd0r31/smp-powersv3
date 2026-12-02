@@ -28,17 +28,17 @@ public class PowerSettings {
             // Dash speed 1.8. Ultimate: 20s riptide surge, launch speed 1.6.
             case TIDE -> of(20, 0, 0, 0, 1.8, 20, 0, 0, 1.6);
             // Burst: radius 5, 4 damage, ignite 4s. Ultimate: fire storm radius 5, 2 damage per half second.
-            case EMBER -> of(30, 4, 5, 4, 0, 10, 5, 2, 0);
+            case EMBER -> of(30, 4, 5, 4, 0, 5, 5, 2, 0);
             // Launch upward speed 1.3. Ultimate: 15s of slow falling + jump boost, launch 1.7.
-            case GALE -> of(15, 0, 0, 0, 1.3, 15, 0, 0, 1.7);
+            case GALE -> of(15, 0, 0, 0, 1.3, 3, 0, 0, 1.7);
             // Shockwave radius 6, 3 damage, knockback 1.2. Ultimate: 10s of Resistance III.
-            case STONE -> of(25, 0, 6, 3, 1.2, 10, 0, 0, 0);
+            case STONE -> of(25, 0, 6, 3, 1.2, 5, 0, 0, 0);
             // Freeze: slowness II for 4s within 6. Ultimate: blizzard radius 8, 1 damage per half second.
-            case FROST -> of(25, 4, 6, 0, 0, 10, 8, 1, 0);
+            case FROST -> of(25, 4, 6, 0, 0, 5, 8, 1, 0);
             // Strike: range 20, 6 damage. Ultimate: 8s thunderstorm, radius 12, 5 damage per bolt.
-            case STORM -> of(30, 0, 20, 6, 0, 8, 12, 5, 0);
+            case STORM -> of(30, 0, 20, 2.5, 0, 8, 12, 5, 0);
             // Vanish 5s. Ultimate: 10s invisible + Speed II.
-            case SHADE -> of(35, 5, 0, 0, 0, 10, 0, 0, 0);
+            case SHADE -> of(35, 35, 0, 0, 0, 45, 0, 0, 0);
             // Life siphon 5s, heal 30% of damage dealt. Ultimate: 10s Regeneration III + absorption.
             case VITAL -> of(30, 5, 0, 0, 0.3, 10, 0, 0, 0);
             // Next hit poisons + weakens for 5s. Ultimate: toxic cloud radius 6 for 10s.
@@ -48,18 +48,18 @@ public class PowerSettings {
             // Mark: glow 10s, range 40. Ultimate: everyone within 50 glows 15s.
             case HUNTER -> of(25, 10, 40, 0, 0, 15, 50, 0, 0);
             // Breath: cloud radius 4 for 6s, 2 damage per half second. Ultimate: 15s wings, boost 0.8.
-            case DRAGON -> of(30, 6, 4, 2, 0, 15, 0, 0, 0.8);
+            case DRAGON -> of(30, 6, 4, 2, 0, 8, 0, 0, 0.8);
             // Sandstorm: blind + slow everyone within 6 for 4s. Ultimate: bury what you look at (range 20) for 5s.
             case SAND -> of(25, 4, 6, 0, 0, 5, 20, 0, 0);
             // Mark what you look at (range 25) for 10s, your hits do +40% (double under half health).
             // Ultimate: 8s, anyone within 12 under 20% health is executed.
             case REAPER -> of(25, 10, 25, 0, 0.4, 8, 12, 0, 0.2);
             // Sonic wave: radius 12, 3 damage, slow, glow for 5s. Ultimate: 8s of pulses, radius 10, 2 damage each second.
-            case ECHO -> of(25, 5, 12, 3, 0, 8, 10, 2, 0);
+            case ECHO -> of(25, 5, 12, 3, 0, 5, 10, 2, 0);
             // Copy the last ability used within 40 blocks (15s). Ultimate: copy the nearest player's ultimate (within 30).
             case MIMIC -> of(20, 0, 40, 0, 0, 15, 30, 0, 0);
             // Pull everyone within 10 toward you (strength 1.2). Ultimate: 10s gravity well, radius 10, 1 damage per half second.
-            case GRAVITY -> of(25, 0, 10, 0, 1.2, 10, 10, 1, 0.5);
+            case GRAVITY -> of(25, 0, 10, 0, 1.2, 7, 10, 1, 0.5);
             // Blink: teleport up to 8 blocks where you look. Ultimate: 12s link to what you look at (range 30), swap places every 3s.
             case RIFT -> of(15, 0, 8, 0, 0, 12, 30, 0, 0);
             // Mirage: 4s invisible + Speed II, decoys left behind. Ultimate: 8s, everyone within 15 gets nausea.
@@ -71,10 +71,10 @@ public class PowerSettings {
             // ARMORER. Sharpen (12s): swords +2 damage (ability damage), axes lock shields 10s (ability strength), arrows pierce shields.
             //   War Forge (15s): swords +2 damage (ultimate damage) with a faster swing and lock shields 3s (ultimate radius = seconds),
             //   axes swing at sword speed and lock shields 10s, bows and crossbows pierce shields and do +30% damage (ultimate strength).
-            case ARMORER -> of(20, 12, 0, 2, 10, 15, 3, 2, 0.3);
+            case ARMORER -> of(20, 12, 0, 2, 10, 10, 3, 2, 0.3);
             // METEOR. Meteor Strike: lands where you look after 1.5s (ability duration), 8 damage in 5 blocks (radius).
             //   Meteor Shower: 10s, meteors rain within 14 blocks (ultimate radius), 6 damage each, 2.5 per second (ultimate strength).
-            case METEOR -> of(18, 1.5, 5, 8, 0, 10, 14, 6, 2.5);
+            case METEOR -> of(18, 1.5, 5, 8, 0, 6, 14, 6, 2.5);
             // JOKER. Wild Card: random card for 8s (duration), 6 damage / 7 blocks for the smash card.
             //   Jackpot: slot machine. Jackpot / pair / bust. 12 blocks (ultimate radius), 14 damage (ultimate damage), buffs last 10s.
             case JOKER -> of(14, 8, 7, 6, 0, 10, 12, 14, 0);

@@ -80,14 +80,14 @@ final class RerollAll {
                 m.put(4, AdminGui.glint(AdminGui.icon(Items.TOTEM_OF_UNDYING, ChatFormatting.GOLD, "REROLL EVERYONE",
                         "Pick the powers that can show up.", "Then press START.", "", count + " powers in the pool.",
                         total + " players saved (online and offline).")), null);
-                m.put(46, AdminGui.icon(Items.LIME_CONCRETE, ChatFormatting.GREEN, "Add all normal powers", "Click"), (v, b, sh) -> {
+                m.put(46, AdminGui.icon(AdminGui.named("LIME_CONCRETE", Items.EMERALD_BLOCK), ChatFormatting.GREEN, "Add all normal powers", "Click"), (v, b, sh) -> {
                     armed[0] = false;
                     List<Power> l = new ArrayList<>();
                     for (Power x : Power.values()) if (!x.hidden()) l.add(x);
                     setPool(l);
                     m.refresh();
                 });
-                m.put(47, AdminGui.icon(Items.PURPLE_CONCRETE, ChatFormatting.LIGHT_PURPLE, "Add everything", "Includes secret powers.", "Click"), (v, b, sh) -> {
+                m.put(47, AdminGui.icon(AdminGui.named("PURPLE_CONCRETE", Items.AMETHYST_BLOCK), ChatFormatting.LIGHT_PURPLE, "Add everything", "Includes secret powers.", "Click"), (v, b, sh) -> {
                     armed[0] = false;
                     setPool(new ArrayList<>(List.of(Power.values())));
                     m.refresh();

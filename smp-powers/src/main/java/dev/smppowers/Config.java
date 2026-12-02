@@ -60,6 +60,8 @@ public class Config {
     public List<String> rerollPool = new ArrayList<>();
     public Map<String, List<String>> recipes = new LinkedHashMap<>();
 
+    public int sheetVersion = 0;   // 1 = every normal power was set to the numbers in the Discord power sheet
+
     public Map<String, Integer> powerWeights = new LinkedHashMap<>();
     public Map<String, PowerSettings> powers = new LinkedHashMap<>();
 
@@ -101,6 +103,17 @@ public class Config {
         for (Power p : Power.values()) {
             powers.computeIfAbsent(p.id(), k -> PowerSettings.defaultsFor(p));
             powerWeights.putIfAbsent(p.id(), 1);
+        }
+        // One time: set every normal power to the numbers on the power sheet (the defaults in PowerSettings match it).
+        if (sheetVersion < 1) {
+            for (Power p : Power.values()) if (!p.hidden()) powers.put(p.id(), PowerSettings.defaultsFor(p));
+            sheetVersion = 1;
+        }
+        // Overload used to be far too strong (40/60, then 14/24). Write the new numbers into config.json.
+        PowerSettings ov = powers.get(Power.OVERLOAD.id());
+        if (ov != null) {
+            if (ov.abilityDamage <= 0 || ov.abilityDamage >= 14) ov.abilityDamage = 7;
+            if (ov.ultimateDamage <= 0 || ov.ultimateDamage >= 24) ov.ultimateDamage = 12;
         }
         if (rerollPool == null) rerollPool = new ArrayList<>();
         if (recipes == null) recipes = new LinkedHashMap<>();
