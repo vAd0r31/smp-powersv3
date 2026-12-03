@@ -45,7 +45,7 @@ final class StaffGui {
                     "Heal, clear effects, freeze,", "full charge, random power..."), (v, b, sh) -> m.go(pickPlayer()));
             m.put(14, AdminGui.icon(Items.BEACON, ChatFormatting.AQUA, "Everyone online",
                     "Full charge, heal, clear cooldowns", "for all players at once."), (v, b, sh) -> m.go(everyone()));
-            m.put(16, AdminGui.icon(Items.MACE, ChatFormatting.RED, "Mace and spear cooldowns",
+            m.put(16, AdminGui.icon(Items.MACE, ChatFormatting.RED, "Mace and lunge cooldowns",
                     "Turn on or off and set seconds."), (v, b, sh) -> m.go(weapons()));
             m.put(22, AdminGui.icon(Items.DIAMOND_SWORD, ChatFormatting.YELLOW, "Duel",
                     "Pick two players for a fair 1v1."), (v, b, sh) -> m.go(duelFirst()));
@@ -219,7 +219,7 @@ final class StaffGui {
             for (int r = 0; r < 2; r++) {
                 final boolean mace = r == 0;
                 m.put(18 + r * 18, AdminGui.glint(AdminGui.icon(mace ? Items.MACE : AdminGui.named("IRON_SPEAR", Items.TRIDENT), ChatFormatting.GOLD,
-                        mace ? "Mace" : "Spear", "Now: " + (mace ? c.maceCooldown : c.spearCooldown) + " seconds",
+                        mace ? "Mace" : "Lunge (spear)", "Now: " + (mace ? c.maceCooldown : c.spearCooldown) + " seconds",
                         "0 means no cooldown.")), null);
                 for (int k = 0; k < secs.length; k++) {
                     final double sv = secs[k];

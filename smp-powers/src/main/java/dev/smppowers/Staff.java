@@ -166,6 +166,7 @@ final class Staff {
     }
 
     static void tick(MinecraftServer s, int t) {
+        lungeTick();
         schedulerTick(t);
         if (eventType == null) return;
         if (System.currentTimeMillis() >= eventEndMs) {
@@ -335,7 +336,7 @@ final class Staff {
         Config c = PowerEngine.config;
         if (!c.weaponCdEnabled || src.getDirectEntity() != a) return false;
         ItemStack h = a.getMainHandItem();
-        int kind = h.is(Items.MACE) ? 0 : (isSpear(h) ? 1 : -1);
+        int kind = h.is(Items.MACE) ? 0 : -1; // spears: only the lunge has a cooldown, see lungeTick
         if (kind < 0) return false;
         double secs = kind == 0 ? c.maceCooldown : c.spearCooldown;
         if (secs <= 0 || c.weaponCdExempt.contains(a.getUUID().toString())) return false;
@@ -344,13 +345,43 @@ final class Staff {
         long[] w = weaponReady.computeIfAbsent(a.getUUID(), k -> new long[4]);
         if (w[kind] > nowMs) {
             if (w[2 + kind] == tick) return false; // same swing, other targets
-            Extras.actionbar(a, (kind == 0 ? "Mace" : "Spear") + " cooldown: " + String.format(Locale.ROOT, "%.1f", (w[kind] - nowMs) / 1000.0) + "s", "red");
+            Extras.actionbar(a, "Mace cooldown: " + String.format(Locale.ROOT, "%.1f", (w[kind] - nowMs) / 1000.0) + "s", "red");
             return true;
         }
         w[kind] = nowMs + (long) (secs * 1000);
         w[2 + kind] = tick;
         Compat.itemCooldown(a, h, (int) Math.ceil(secs * 20));
         return false;
+    }
+
+    private static final Map<UUID, net.minecraft.world.phys.Vec3> lastVel = new HashMap<>();
+
+    /**
+     * Lunge cooldown. A lunge is the sudden forward burst a spear gives when jabbing. We spot it as a jump in horizontal speed
+     * right after a swing with a spear in hand. If the cooldown is still running the burst is undone.
+     */
+    static void lungeTick() {
+        Config c = PowerEngine.config;
+        boolean on = c.weaponCdEnabled && c.spearCooldown > 0;
+        for (ServerPlayer p : online()) {
+            UUID id = p.getUUID();
+            net.minecraft.world.phys.Vec3 v = p.getDeltaMovement();
+            net.minecraft.world.phys.Vec3 prev = lastVel.put(id, v);
+            if (!on || prev == null || !p.isAlive() || p.isSpectator() || !isSpear(p.getMainHandItem())) continue;
+            if (c.weaponCdExempt.contains(id.toString())) continue;
+            double gain = Math.hypot(v.x, v.z) - Math.hypot(prev.x, prev.z);
+            if (gain < 0.35 || !p.swinging) continue;
+            long nowMs = System.currentTimeMillis();
+            long[] w = weaponReady.computeIfAbsent(id, k -> new long[4]);
+            if (w[1] > nowMs) {
+                Compat.push(p, new net.minecraft.world.phys.Vec3(prev.x, v.y, prev.z));
+                lastVel.put(id, new net.minecraft.world.phys.Vec3(prev.x, v.y, prev.z));
+                Extras.actionbar(p, "Lunge cooldown: " + String.format(Locale.ROOT, "%.1f", (w[1] - nowMs) / 1000.0) + "s", "red");
+            } else {
+                w[1] = nowMs + (long) (c.spearCooldown * 1000);
+                Compat.itemCooldown(p, p.getMainHandItem(), (int) Math.ceil(c.spearCooldown * 20));
+            }
+        }
     }
 
     // =====================================================================
@@ -674,17 +705,22 @@ final class Staff {
                 .then(Commands.literal("spear").then(Commands.argument("seconds", DoubleArgumentType.doubleArg(0, 600)).executes(ctx -> {
                     PowerEngine.config.spearCooldown = DoubleArgumentType.getDouble(ctx, "seconds");
                     PowerEngine.config.save();
-                    return ok(ctx, "Spear cooldown: " + (PowerEngine.config.spearCooldown <= 0 ? "none" : PowerEngine.config.spearCooldown + "s") + ".");
+                    return ok(ctx, "Lunge cooldown: " + (PowerEngine.config.spearCooldown <= 0 ? "none" : PowerEngine.config.spearCooldown + "s") + ".");
+                })))
+                .then(Commands.literal("lunge").then(Commands.argument("seconds", DoubleArgumentType.doubleArg(0, 600)).executes(ctx -> {
+                    PowerEngine.config.spearCooldown = DoubleArgumentType.getDouble(ctx, "seconds");
+                    PowerEngine.config.save();
+                    return ok(ctx, "Lunge cooldown: " + (PowerEngine.config.spearCooldown <= 0 ? "none" : PowerEngine.config.spearCooldown + "s") + ".");
                 })))
                 .then(Commands.literal("on").executes(ctx -> {
                     PowerEngine.config.weaponCdEnabled = true;
                     PowerEngine.config.save();
-                    return ok(ctx, "Mace and spear cooldowns are ON.");
+                    return ok(ctx, "Mace and lunge cooldowns are ON.");
                 }))
                 .then(Commands.literal("off").executes(ctx -> {
                     PowerEngine.config.weaponCdEnabled = false;
                     PowerEngine.config.save();
-                    return ok(ctx, "Mace and spear cooldowns are OFF for everyone.");
+                    return ok(ctx, "Mace and lunge cooldowns are OFF for everyone.");
                 }))
                 .then(Commands.literal("exempt").then(Commands.argument("player", EntityArgument.player()).executes(ctx -> {
                     ServerPlayer t = EntityArgument.getPlayer(ctx, "player");
@@ -714,7 +750,7 @@ final class Staff {
                         ex.append(ex.length() > 0 ? ", " : "").append(nm);
                     }
                     return ok(ctx, "Weapon cooldowns " + (c.weaponCdEnabled ? "ON" : "OFF") + ". Mace: "
-                            + (c.maceCooldown <= 0 ? "none" : c.maceCooldown + "s") + ". Spear: " + (c.spearCooldown <= 0 ? "none" : c.spearCooldown + "s")
+                            + (c.maceCooldown <= 0 ? "none" : c.maceCooldown + "s") + ". Lunge: " + (c.spearCooldown <= 0 ? "none" : c.spearCooldown + "s")
                             + ". Exempt: " + (ex.length() == 0 ? "nobody" : ex) + ".");
                 })));
     }
