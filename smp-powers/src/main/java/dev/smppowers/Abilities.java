@@ -215,6 +215,7 @@ final class Abilities {
             case SHADE -> {
                 int ticks = secs(s.abilityDuration, lvl);
                 Compat.effect(p, MobEffects.INVISIBILITY, ticks, 0);
+                PowerEngine.shadeFull.put(id, t + ticks); // full invisible: armor and held items hidden too
                 Compat.particles(level, ParticleTypes.LARGE_SMOKE, p.position().add(0, 1, 0), 30, 0.5);
             }
             case VITAL -> PowerEngine.siphon.put(id, t + secs(s.abilityDuration, lvl));

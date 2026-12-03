@@ -479,6 +479,8 @@ final class AdminGui {
             m.put(24, glint(icon(Items.TOTEM_OF_UNDYING, ChatFormatting.GOLD, "Reroll everyone",
                     "Pick which powers can show up,", "then reroll every player with an animation.", "Resets everyone to level 1.")),
                     (v, b, sh) -> m.go(RerollAll.controlPage()));
+            m.put(32, glint(icon(Items.BELL, ChatFormatting.LIGHT_PURPLE, "Staff tools",
+                    "Events, duels, weapon cooldowns,", "quick player actions. Also /staff.")), (v, b, sh) -> m.go(StaffGui.home()));
             m.put(28, icon(Items.WRITABLE_BOOK, ChatFormatting.YELLOW, "Save now", "Writes config.json and players.json."),
                     (v, b, sh) -> {
                         saveAll();
@@ -692,7 +694,7 @@ final class AdminGui {
         DESC.put(Power.STONE, new String[] { "Shockwave: damages and knocks back nearby enemies.", "Stone Skin: heavy Resistance for the duration." });
         DESC.put(Power.FROST, new String[] { "Freeze: slows and freezes nearby enemies.", "Blizzard: a snowstorm zone that freezes and hurts everyone in it." });
         DESC.put(Power.STORM, new String[] { "Strike: lightning on the enemy you look at.", "Thunderstorm: lightning keeps striking enemies around you." });
-        DESC.put(Power.SHADE, new String[] { "Vanish: turn invisible and slip away.", "Shadow Cloak: invisibility plus Speed for the duration." });
+        DESC.put(Power.SHADE, new String[] { "Vanish: full invisible, armor and hands hidden too.", "Shadow Cloak: invisibility plus Speed for the duration." });
         DESC.put(Power.VITAL, new String[] { "Life Siphon: your next hits heal you.", "Surge: Regeneration and Absorption." });
         DESC.put(Power.VENOM, new String[] { "Venom Strike: your next hit poisons the target.", "Toxic Cloud: a poison cloud zone that follows you." });
         DESC.put(Power.SMASH, new String[] { "Ground Slam: leap up and slam down on a circle of enemies.", "Meteor: a giant slam from above with huge damage." });

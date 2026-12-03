@@ -23,7 +23,7 @@ final class ImperiumGui {
         PASSIVE.put(Power.STONE, "Resistance while standing still.");
         PASSIVE.put(Power.FROST, "Immune to freezing.");
         PASSIVE.put(Power.STORM, "Immune to lightning.");
-        PASSIVE.put(Power.SHADE, "Night vision.");
+        PASSIVE.put(Power.SHADE, "Night vision and Speed I. /power stealth toggles plain invisibility.");
         PASSIVE.put(Power.VITAL, "Regeneration.");
         PASSIVE.put(Power.VENOM, "Can't be poisoned.");
         PASSIVE.put(Power.SMASH, "Mace hits 25% harder.");

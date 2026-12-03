@@ -43,6 +43,15 @@ final class PowerCommands {
             return 1;
         }));
 
+        // Staff menu for the staff commands
+        com.mojang.brigadier.builder.LiteralArgumentBuilder<CommandSourceStack> staffRoot = Commands.literal("staff").requires(Compat.admin()).executes(ctx -> {
+            StaffGui.open(ctx.getSource().getPlayerOrException());
+            return 1;
+        });
+        StaffTools.addTo(staffRoot);
+        d.register(staffRoot);
+        StaffTools.registerRoots(d);
+
         // Guide for everyone: powers, recipes, rules
         d.register(Commands.literal("imperium").executes(ctx -> {
             ImperiumGui.open(ctx.getSource().getPlayerOrException());

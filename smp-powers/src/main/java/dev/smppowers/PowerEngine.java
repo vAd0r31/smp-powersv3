@@ -170,6 +170,10 @@ final class PowerEngine {
     // ---------- Tide trident mode ----------
     /** Enhancer: player id -> tick when "Enhance" ends. */
     static final java.util.Map<UUID, Integer> enhanced = new java.util.HashMap<>();
+    /** Shade ability: tick the full invisibility (armor and hands hidden too) ends. */
+    static final java.util.Map<UUID, Integer> shadeFull = new java.util.HashMap<>();
+    /** Armorer: last tick a bonus hit was dealt, so spam clicking cannot stack bonus damage. */
+    static final java.util.Map<UUID, Integer> armorerBonusAt = new java.util.HashMap<>();
 
     static boolean isWeapon(ItemStack st) {
         return weaponKind(st) != 0;
@@ -283,6 +287,7 @@ final class PowerEngine {
     // ---------- join / leave ----------
 
     static void onJoin(ServerPlayer p) {
+        Staff.onJoin(p);
         // leftovers from a server stop in the middle of a boost
         Fx.cmd("attribute " + p.getUUID() + ENH_ATTR + "remove smppowers:enhancer_speed");
         Fx.cmd("attribute " + p.getUUID() + ENH_ATTR + "remove smppowers:tide_trident");
@@ -311,6 +316,8 @@ final class PowerEngine {
         Staff.onLeave(p);
         ultimates.remove(id);
         enhanced.remove(id);
+        shadeFull.remove(id);
+        armorerBonusAt.remove(id);
         Extras.clear(id);
         removeEnhSpeed(p);
         removeTridentBoost(p);
@@ -343,6 +350,19 @@ final class PowerEngine {
             if (prev != null && prev.distanceToSqr(p.position()) < 0.0004) stillPlayers.add(id);
             else stillPlayers.remove(id);
 
+            if (power == Power.SHADE) {
+                Integer fe = shadeFull.get(id);
+                if (fe != null) {
+                    if (t < fe) {
+                        if (t % 2 == 0) Jujutsu.hideGear(server, p);
+                    } else {
+                        shadeFull.remove(id);
+                        Jujutsu.restoreGear(server, p);
+                    }
+                }
+            } else if (shadeFull.remove(id) != null) {
+                Jujutsu.restoreGear(server, p);
+            }
             if (t % 10 == 0) passives(p, power);
 
             Active act = ultimates.get(id);
@@ -414,7 +434,11 @@ final class PowerEngine {
                 if (stillPlayers.contains(p.getUUID())) Compat.effect(p, MobEffects.RESISTANCE, d, 0);
             }
             case FROST -> Compat.freeze(p, 0);
-            case SHADE -> Compat.effect(p, MobEffects.NIGHT_VISION, 400, 0);
+            case SHADE -> {
+                Compat.effect(p, MobEffects.NIGHT_VISION, 400, 0);
+                Compat.effect(p, MobEffects.SPEED, d, 0);
+                if (data(p).stealth) Compat.effect(p, MobEffects.INVISIBILITY, d, 0);
+            }
             case VITAL -> Compat.effect(p, MobEffects.REGENERATION, d, 0);
             case VENOM -> p.removeEffect(MobEffects.POISON);
             case HUNTER -> {
@@ -721,7 +745,10 @@ final class PowerEngine {
                     extra = taken * (float) (es.ultimateStrength > 0 ? es.ultimateStrength : 0.3);
                 }
                 extra = Math.min(extra, (float) config.maxAbilityDamage);
+                Integer lastB = armorerBonusAt.get(id);
+                if (lastB != null && t - lastB < 12) extra = 0f; // bonus hit at most every 0.6s, spam clicking adds nothing
                 if (extra > 0) {
+                    armorerBonusAt.put(id, t);
                     bonusHit = true;
                     try {
                         Compat.hurt(entity, attacker, extra);

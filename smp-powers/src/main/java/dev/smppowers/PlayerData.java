@@ -9,6 +9,7 @@ public class PlayerData {
     public String name;             // last known name, for the leaderboard
     public int kills;               // player kills, for the leaderboard
     public boolean frozen;          // staff froze this player's abilities
+    public boolean stealth;         // Shade toggle: permanent plain invisibility, no particles
     public boolean reveal;          // a /rerollall happened while offline, play the reveal on next join
     public String tideUltimate;     // "riptide" or "trident", null = not chosen yet (reset on reroll)
     public long[] slotReadyAt = new long[5]; // cooldowns for /ability 2, 3 and 4 (index = slot number)

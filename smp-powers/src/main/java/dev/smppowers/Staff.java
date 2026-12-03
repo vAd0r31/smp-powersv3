@@ -196,7 +196,42 @@ final class Staff {
         Snap b = duels.remove(a.other);
         restore(a);
         if (b != null) restore(b);
+        releaseSpectators();
         PowerEngine.store.save();
+    }
+
+    // ---- forced spectators: everyone else watches the duel ----
+    /** When true, starting a duel puts every other player in spectator mode, watching the duelists. */
+    static boolean forceWatch = false;
+    private static final Map<UUID, String> forced = new HashMap<>(); // viewer -> game mode to give back
+
+    private static void forceSpectators(ServerPlayer a, ServerPlayer b) {
+        int n = 0;
+        for (ServerPlayer o : online()) {
+            if (o == a || o == b || o.isSpectator()) continue;
+            forced.put(o.getUUID(), o.isCreative() ? "creative" : "survival");
+            Fx.cmd("gamemode spectator " + o.getUUID());
+            Fx.cmd("spectate " + (n % 2 == 0 ? a.getName().getString() : b.getName().getString()) + " " + o.getUUID());
+            PowerEngine.tell(o, "You are watching the duel. Click the other player in the world or wait for it to end.", ChatFormatting.GRAY);
+            n++;
+        }
+    }
+
+    private static void releaseSpectators() {
+        for (ServerPlayer o : online()) {
+            String mode = forced.remove(o.getUUID());
+            if (mode != null) {
+                Fx.cmd("gamemode " + mode + " " + o.getUUID());
+                PowerEngine.tell(o, "The duel is over.", ChatFormatting.GRAY);
+            }
+        }
+    }
+
+    /** A forced spectator who logged out during the duel gets their game mode back on join once the duel is over. */
+    static void onJoin(ServerPlayer p) {
+        if (!duels.isEmpty()) return;
+        String mode = forced.remove(p.getUUID());
+        if (mode != null) Fx.cmd("gamemode " + mode + " " + p.getUUID());
     }
 
     /** True when the player who died was in a duel. The duel ends, levels go back and nobody loses a level. */
@@ -281,6 +316,48 @@ final class Staff {
             Compat.msg(ctx.getSource().getPlayerOrException(), Component.literal(sb.toString()).withStyle(ChatFormatting.GOLD));
             return 1;
         }));
+
+        // Shade: toggle plain invisibility (armor still shows, no particles)
+        power.then(Commands.literal("stealth").executes(ctx -> {
+            ServerPlayer sp = ctx.getSource().getPlayerOrException();
+            if (PowerEngine.powerOf(sp) != Power.SHADE) return fail(ctx, "Only Shade can use stealth.");
+            PlayerData sd = PowerEngine.data(sp);
+            sd.stealth = !sd.stealth;
+            if (!sd.stealth) sp.removeEffect(net.minecraft.world.effect.MobEffects.INVISIBILITY);
+            PowerEngine.store.save();
+            PowerEngine.tell(sp, sd.stealth ? "Stealth ON. You are invisible, armor still shows." : "Stealth OFF.", ChatFormatting.GRAY);
+            return 1;
+        }));
+
+        power.then(Commands.literal("heal").requires(Compat.admin())
+                .then(Commands.argument("player", EntityArgument.player()).executes(ctx -> {
+                    ServerPlayer t = EntityArgument.getPlayer(ctx, "player");
+                    Fx.cmd("effect give " + t.getUUID() + " minecraft:instant_health 1 10 true");
+                    Fx.cmd("effect give " + t.getUUID() + " minecraft:saturation 1 20 true");
+                    return ok(ctx, "Healed and fed " + t.getName().getString() + ".");
+                })));
+
+        power.then(Commands.literal("clearfx").requires(Compat.admin())
+                .then(Commands.argument("player", EntityArgument.player()).executes(ctx -> {
+                    ServerPlayer t = EntityArgument.getPlayer(ctx, "player");
+                    PowerEngine.ultimates.remove(t.getUUID());
+                    PowerEngine.enhanced.remove(t.getUUID());
+                    PowerEngine.shadeFull.remove(t.getUUID());
+                    t.removeAllEffects();
+                    return ok(ctx, "Cleared all effects and running abilities on " + t.getName().getString() + ".");
+                })));
+
+        power.then(Commands.literal("random").requires(Compat.admin())
+                .then(Commands.argument("player", EntityArgument.player()).executes(ctx -> {
+                    ServerPlayer t = EntityArgument.getPlayer(ctx, "player");
+                    List<Power> pool = RerollAll.pool();
+                    if (pool.isEmpty()) return fail(ctx, "The reroll pool is empty.");
+                    Power pw = pool.get(new Random().nextInt(pool.size()));
+                    PowerEngine.assignPower(t, pw);
+                    PowerEngine.store.save();
+                    PowerEngine.tell(t, "Staff gave you a new power: " + pw.display + ".", ChatFormatting.GOLD);
+                    return ok(ctx, t.getName().getString() + " is now " + pw.display + ".");
+                })));
 
         power.then(Commands.literal("swap").requires(Compat.admin())
                 .then(Commands.argument("first", EntityArgument.player()).then(Commands.argument("second", EntityArgument.player()).executes(ctx -> {
@@ -376,6 +453,56 @@ final class Staff {
                     return 1;
                 })));
 
+        power.then(Commands.literal("list").requires(Compat.admin()).executes(ctx -> {
+            StringBuilder sb = new StringBuilder("ONLINE POWERS");
+            for (ServerPlayer o : online()) {
+                Power pw = PowerEngine.powerOf(o);
+                PlayerData od = PowerEngine.data(o);
+                sb.append("\n").append(o.getName().getString()).append(": ")
+                        .append(pw == null ? "none" : pw.display + " L" + od.level + " " + od.charge + "%")
+                        .append(od.frozen ? " (frozen)" : "");
+            }
+            return ok(ctx, sb.toString());
+        }));
+
+        power.then(Commands.literal("who").requires(Compat.admin())
+                .then(Commands.argument("power", StringArgumentType.word()).suggests(POWER_NAMES).executes(ctx -> {
+                    Power pw = Power.byId(StringArgumentType.getString(ctx, "power"));
+                    if (pw == null) return fail(ctx, "Unknown power.");
+                    StringBuilder sb = new StringBuilder(pw.display + " players:");
+                    int n = 0;
+                    for (Map.Entry<String, PlayerData> e : PowerEngine.store.all().entrySet()) {
+                        PlayerData d = e.getValue();
+                        if (!pw.id().equals(d.power)) continue;
+                        sb.append("\n").append(d.name != null ? d.name : e.getKey().substring(0, 8)).append(" L").append(d.level);
+                        n++;
+                    }
+                    return ok(ctx, n == 0 ? "Nobody has " + pw.display + "." : sb.toString());
+                })));
+
+        power.then(Commands.literal("fullcharge").requires(Compat.admin())
+                .then(Commands.literal("all").executes(ctx -> {
+                    for (ServerPlayer o : online()) PowerEngine.data(o).charge = 100;
+                    PowerEngine.store.save();
+                    return ok(ctx, "Everyone online is at 100% charge.");
+                }))
+                .then(Commands.argument("player", EntityArgument.player()).executes(ctx -> {
+                    ServerPlayer t = EntityArgument.getPlayer(ctx, "player");
+                    PowerEngine.data(t).charge = 100;
+                    PowerEngine.store.save();
+                    return ok(ctx, t.getName().getString() + " is at 100% charge.");
+                })));
+
+        power.then(Commands.literal("maxall").requires(Compat.admin()).executes(ctx -> {
+            for (ServerPlayer o : online()) {
+                PlayerData od = PowerEngine.data(o);
+                od.level = PowerEngine.config.maxLevel;
+                od.charge = 100;
+            }
+            PowerEngine.store.save();
+            return ok(ctx, "Everyone online is max level with full charge. Use /power reset or /rerollall now to undo.");
+        }));
+
         power.then(Commands.literal("announce").requires(Compat.admin())
                 .then(Commands.argument("text", StringArgumentType.greedyString()).executes(ctx -> {
                     String text = StringArgumentType.getString(ctx, "text");
@@ -421,11 +548,16 @@ final class Staff {
                             if (duels.containsKey(a.getUUID()) || duels.containsKey(b.getUUID())) return fail(ctx, "One of them is already in a duel.");
                             duels.put(a.getUUID(), snap(a, b.getUUID()));
                             duels.put(b.getUUID(), snap(b, a.getUUID()));
+                            if (forceWatch) forceSpectators(a, b);
                             title("DUEL", a.getName().getString() + " vs " + b.getName().getString(), "red");
                             broadcast("DUEL: " + a.getName().getString() + " vs " + b.getName().getString()
                                     + ". Both are max level with full charge. Levels are put back when it ends.", ChatFormatting.RED);
                             return 1;
                         }))))
+                .then(Commands.literal("watch").executes(ctx -> {
+                    forceWatch = !forceWatch;
+                    return ok(ctx, "Force everyone else to spectate duels: " + (forceWatch ? "ON" : "OFF") + ".");
+                }))
                 .then(Commands.literal("end").executes(ctx -> {
                     if (duels.isEmpty()) return fail(ctx, "No duel is running.");
                     UUID any = duels.keySet().iterator().next();
