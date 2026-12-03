@@ -23,6 +23,7 @@ public class PowersMod implements ModInitializer {
         ServerLifecycleEvents.SERVER_STARTING.register(PowerEngine::start);
         ServerLifecycleEvents.SERVER_STOPPING.register(s -> PowerEngine.stop());
         ServerTickEvents.END_SERVER_TICK.register(PowerEngine::tick);
+        net.fabricmc.fabric.api.message.v1.ServerMessageEvents.ALLOW_CHAT_MESSAGE.register((message, sender, params) -> !StaffLog.muted(sender));
 
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> PowerEngine.onJoin(handler.getPlayer()));
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> PowerEngine.onLeave(handler.getPlayer()));

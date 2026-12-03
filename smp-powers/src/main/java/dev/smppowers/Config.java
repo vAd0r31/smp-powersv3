@@ -58,6 +58,7 @@ public class Config {
 
     // /rerollall: which powers can be drawn (empty = every normal power) and the crafting recipes shown in /imperium
     public List<String> rerollPool = new ArrayList<>();
+    public List<String> schedule = new ArrayList<>(); // daily events: "HH:mm type minutes" in server time
     public Map<String, List<String>> recipes = new LinkedHashMap<>();
 
     // Mace and spear cooldowns (separate, in seconds, 0 = no cooldown). Set with /weaponcd.
@@ -123,6 +124,7 @@ public class Config {
             if (ov.ultimateDamage <= 0 || ov.ultimateDamage >= 24) ov.ultimateDamage = 12;
         }
         if (rerollPool == null) rerollPool = new ArrayList<>();
+        if (schedule == null) schedule = new ArrayList<>();
         if (weaponCdExempt == null) weaponCdExempt = new ArrayList<>();
         if (recipes == null) recipes = new LinkedHashMap<>();
         // Recipes are only for the /imperium info screen. Slots left empty can be set by holding the item in /imperium > Recipes.

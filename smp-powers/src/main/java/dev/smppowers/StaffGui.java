@@ -51,6 +51,8 @@ final class StaffGui {
                     "Pick two players for a fair 1v1."), (v, b, sh) -> m.go(duelFirst()));
             m.put(24, AdminGui.glint(AdminGui.icon(Items.NETHER_STAR, ChatFormatting.GOLD, "All staff tools (" + StaffTools.TOOLS.size() + ")",
                     "Every tool in one place.", "Each one is also a command:", "/staff <tool> [player]")), (v, b, sh) -> m.go(allTools(0)));
+            m.put(18, AdminGui.icon(Items.WRITABLE_BOOK, ChatFormatting.WHITE, "Staff log", "Who used which staff tool.", "Also saved in staff-log.txt."), (v, b, sh) -> m.go(logPage()));
+            m.put(20, AdminGui.icon(Items.CLOCK, ChatFormatting.GOLD, "Scheduled events", "Events that start by themselves", "every day at a set time."), (v, b, sh) -> m.go(schedulePage()));
             m.put(28, AdminGui.icon(Items.TOTEM_OF_UNDYING, ChatFormatting.LIGHT_PURPLE, "Reroll everyone",
                     "Animation, pool and start level."), (v, b, sh) -> m.go(RerollAll.controlPage()));
             m.put(30, AdminGui.icon(Items.ANVIL, ChatFormatting.GOLD, "Full admin panel",
@@ -113,23 +115,59 @@ final class StaffGui {
 
     private static AdminGui.Page events() {
         return pg("Staff events", "ORANGE", m -> {
-            int[] mins = { 5, 10, 30 };
-            String[][] types = { { "doublecharge", "Double charge", "Everyone charges ultimates twice as fast." },
-                    { "nocooldown", "No cooldowns", "Abilities are ready all the time." },
-                    { "randompower", "Random powers", "A new random power every minute." } };
-            for (int r = 0; r < 3; r++) {
-                final String type = types[r][0];
-                final String label = types[r][1];
-                m.put(10 + r * 9, AdminGui.glint(AdminGui.icon(Items.NETHER_STAR, ChatFormatting.GOLD, label, types[r][2])), null);
-                for (int c = 0; c < 3; c++) {
-                    final int mm = mins[c];
-                    m.put(12 + r * 9 + c * 2, AdminGui.icon(Items.CLOCK, ChatFormatting.YELLOW, "Start for " + mm + " min",
-                            "Click to start " + label + "."),
-                            (v, b, sh) -> run(v, "powerevent start " + type + " " + mm, label + " started for " + mm + " minutes."));
-                }
+            String[][] types = {
+                    { "doublecharge", "Double charge", "Ultimates charge twice as fast." },
+                    { "nocooldown", "No cooldowns", "Abilities are always ready." },
+                    { "randompower", "Random powers", "New power every minute." },
+                    { "chargerush", "Charge rush", "Charge fills 2% every second." },
+                    { "speedrush", "Speed rush", "Speed II and Jump Boost II." },
+                    { "lowgravity", "Low gravity", "Everyone floats and jumps high." },
+                    { "glowing", "Glowing", "Everyone glows, no hiding." },
+                    { "regenfest", "Regen fest", "Everyone regenerates." },
+                    { "nightvision", "Night vision", "See in the dark." } };
+            int[] slots = { 10, 12, 14, 16, 28, 30, 32, 34, 22 };
+            for (int i = 0; i < types.length; i++) {
+                final String type = types[i][0];
+                final String label = types[i][1];
+                m.put(slots[i], AdminGui.glint(AdminGui.icon(Items.NETHER_STAR, ChatFormatting.GOLD, label, types[i][2], "",
+                        "Left click: 10 minutes", "Right click: 5 minutes", "Shift click: 30 minutes")), (v, b, sh) -> {
+                            int mm = sh ? 30 : (b == 1 ? 5 : 10);
+                            run(v, "powerevent start " + type + " " + mm, label + " started for " + mm + " minutes.");
+                        });
             }
             m.put(40, AdminGui.icon(Items.BARRIER, ChatFormatting.RED, "Stop the event"),
                     (v, b, sh) -> run(v, "powerevent stop", "Event stopped."));
+            m.put(46, AdminGui.icon(Items.CLOCK, ChatFormatting.GOLD, "Scheduled events"), (v, b, sh) -> m.go(schedulePage()));
+            AdminGui.back(m, home());
+        });
+    }
+
+    private static AdminGui.Page schedulePage() {
+        return pg("Staff schedule", "ORANGE", m -> {
+            List<String> sch = PowerEngine.config.schedule;
+            for (int i = 0; i < sch.size() && i < 36; i++) {
+                final int idx = i;
+                m.put(i, AdminGui.icon(Items.CLOCK, ChatFormatting.YELLOW, sch.get(i), "Every day, server time.", "Click to remove."), (v, b, sh) -> {
+                    if (idx < sch.size()) sch.remove(idx);
+                    PowerEngine.config.save();
+                    m.refresh();
+                });
+            }
+            m.put(45, AdminGui.icon(Items.BOOK, ChatFormatting.WHITE, "Add one with a command",
+                    "/powerevent schedule add 18:00", "doublecharge 30", "(time is server time, 24 hour)"), null);
+            AdminGui.back(m, events());
+        });
+    }
+
+    private static AdminGui.Page logPage() {
+        return pg("Staff log", "GRAY", m -> {
+            List<String> rows = StaffLog.recent(45);
+            for (int i = 0; i < rows.size(); i++) {
+                String r = rows.get(rows.size() - 1 - i);
+                m.put(i, AdminGui.icon(Items.PAPER, ChatFormatting.WHITE, r.length() > 60 ? r.substring(0, 60) + "..." : r,
+                        r.length() > 60 ? r.substring(60, Math.min(r.length(), 120)) : "Newest first."), null);
+            }
+            if (rows.isEmpty()) m.put(22, AdminGui.icon(Items.BARRIER, ChatFormatting.GRAY, "Nothing logged yet"), null);
             AdminGui.back(m, home());
         });
     }
@@ -170,7 +208,7 @@ final class StaffGui {
     private static AdminGui.Page weapons() {
         return pg("Staff weapons", "RED", m -> {
             Config c = PowerEngine.config;
-            m.put(4, AdminGui.glint(AdminGui.icon(c.weaponCdEnabled ? Items.LIME_DYE : Items.GRAY_DYE,
+            m.put(4, AdminGui.glint(AdminGui.icon(c.weaponCdEnabled ? Items.EMERALD : Items.COAL,
                     c.weaponCdEnabled ? ChatFormatting.GREEN : ChatFormatting.RED,
                     "Weapon cooldowns: " + (c.weaponCdEnabled ? "ON" : "OFF"), "Click to switch.")), (v, b, sh) -> {
                         c.weaponCdEnabled = !c.weaponCdEnabled;
@@ -211,7 +249,7 @@ final class StaffGui {
             }
             m.put(53, AdminGui.icon(Items.BARRIER, ChatFormatting.RED, "End the current duel"),
                     (v, b, sh) -> run(v, "duel end", "Duel ended."));
-            m.put(45, AdminGui.glint(AdminGui.icon(Staff.forceWatch ? Items.LIME_DYE : Items.GRAY_DYE,
+            m.put(45, AdminGui.glint(AdminGui.icon(Staff.forceWatch ? Items.EMERALD : Items.COAL,
                     Staff.forceWatch ? ChatFormatting.GREEN : ChatFormatting.RED,
                     "Force others to spectate: " + (Staff.forceWatch ? "ON" : "OFF"),
                     "When ON, starting a duel puts every", "other player in spectator mode watching it.",
@@ -273,7 +311,7 @@ final class StaffGui {
                     run(v, "power cooldown reset " + name, "Cleared cooldowns for " + name + "."));
             m.put(24, AdminGui.icon(Items.PACKED_ICE, ChatFormatting.AQUA, "Freeze or unfreeze abilities"), (v, b, sh) ->
                     run(v, "power freeze " + name, "Toggled freeze for " + name + "."));
-            m.put(25, AdminGui.icon(Items.RED_DYE, ChatFormatting.RED, "Reset to level 1"), (v, b, sh) ->
+            m.put(25, AdminGui.icon(Items.REDSTONE, ChatFormatting.RED, "Reset to level 1"), (v, b, sh) ->
                     run(v, "power reset " + name, "Reset " + name + "."));
             m.put(31, AdminGui.icon(Items.SPYGLASS, ChatFormatting.YELLOW, "Inspect", "Sends their info in chat."), (v, b, sh) ->
                     run(v, "execute as " + v.getUUID() + " run power inspect " + name, "Inspecting " + name + "."));

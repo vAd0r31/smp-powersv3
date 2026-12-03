@@ -77,7 +77,7 @@ final class StaffTools {
         add("freeze", "Freeze abilities", Kind.PLAYER, Items.PACKED_ICE, "Toggle: they cannot use powers.", (s, t) -> {
             cmd("power freeze " + n(t)); return "Toggled freeze for " + n(t) + ".";
         });
-        add("reset", "Reset to level 1", Kind.PLAYER, Items.RED_DYE, "Level 1 and 0 charge.", (s, t) -> {
+        add("reset", "Reset to level 1", Kind.PLAYER, Items.REDSTONE, "Level 1 and 0 charge.", (s, t) -> {
             cmd("power reset " + n(t)); return "Reset " + n(t) + ".";
         });
         add("levelup", "Level +1", Kind.PLAYER, Items.EXPERIENCE_BOTTLE, "One more level (up to max).", (s, t) -> {
@@ -122,7 +122,7 @@ final class StaffTools {
         add("clearinv", "Clear inventory", Kind.PLAYER, Items.LAVA_BUCKET, "Deletes everything they carry.", (s, t) -> {
             cmd("clear " + n(t)); return "Cleared " + n(t) + "'s inventory.";
         });
-        add("lightning", "Lightning", Kind.PLAYER, Items.LIGHTNING_ROD, "Strikes them with lightning.", (s, t) -> {
+        add("lightning", "Lightning", Kind.PLAYER, Items.BLAZE_ROD, "Strikes them with lightning.", (s, t) -> {
             cmd("execute at " + t.getUUID() + " run summon minecraft:lightning_bolt"); return "Struck " + n(t) + ".";
         });
         add("launch", "Launch", Kind.PLAYER, Items.FIREWORK_ROCKET, "Throws them into the air, safe landing.", (s, t) -> {
@@ -144,6 +144,10 @@ final class StaffTools {
         add("kick", "Kick", Kind.PLAYER, Items.IRON_DOOR, "Removes them from the server.", (s, t) -> {
             cmd("kick " + n(t) + " Removed by staff"); return "Kicked " + n(t) + ".";
         });
+
+        add("mute10", "Mute 10 min", Kind.PLAYER, Items.NAME_TAG, "They cannot chat for 10 minutes.", (s, t) -> StaffLog.mute(s, t, 10));
+        add("unmute", "Unmute", Kind.PLAYER, Items.BELL, "They can chat again.", (s, t) -> StaffLog.unmute(s, t));
+        add("warn", "Warn", Kind.PLAYER, Items.PAPER, "Sends a rules warning (counted).", (s, t) -> StaffLog.warn(s, t, "Please follow the server rules."));
 
         // ---------- self tools ----------
         add("vanish", "Vanish", Kind.SELF, Items.GLASS, "Toggle: invisible, no particles.", (s, t) -> {
@@ -190,7 +194,7 @@ final class StaffTools {
         add("day", "Set day", Kind.SERVER, Items.SUNFLOWER, "Time to day.", (s, t) -> {
             cmd("time set day"); return "It is day.";
         });
-        add("night", "Set night", Kind.SERVER, Items.BLACK_DYE, "Time to night.", (s, t) -> {
+        add("night", "Set night", Kind.SERVER, Items.COAL, "Time to night.", (s, t) -> {
             cmd("time set night"); return "It is night.";
         });
         add("clearweather", "Clear weather", Kind.SERVER, Items.WATER_BUCKET, "Stops rain and storms.", (s, t) -> {
@@ -222,6 +226,7 @@ final class StaffTools {
             return;
         }
         String msg = tool.run.go(staff, target);
+        StaffLog.add(staff.getName().getString(), tool.label + (target == null ? "" : " on " + target.getName().getString()));
         if (msg != null) PowerEngine.tell(staff, msg, ChatFormatting.GREEN);
     }
 
@@ -242,6 +247,7 @@ final class StaffTools {
             }
             staff.then(node);
         }
+        StaffLog.addTo(staff);
     }
 
     /** /sp <player> spectates, /sp alone returns. */

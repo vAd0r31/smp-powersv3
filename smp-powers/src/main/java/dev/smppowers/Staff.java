@@ -36,10 +36,12 @@ final class Staff {
 
     private static final SuggestionProvider<CommandSourceStack> POWER_NAMES = (ctx, b) ->
             SharedSuggestionProvider.suggest(Arrays.stream(Power.values()).map(Power::id), b);
+    static final String[] EVENT_TYPES = { "doublecharge", "nocooldown", "randompower", "chargerush", "speedrush", "lowgravity", "glowing", "regenfest", "nightvision" };
     private static final SuggestionProvider<CommandSourceStack> EVENT_NAMES = (ctx, b) ->
-            SharedSuggestionProvider.suggest(new String[] { "doublecharge", "nocooldown", "randompower" }, b);
+            SharedSuggestionProvider.suggest(EVENT_TYPES, b);
 
     private static int ok(CommandContext<CommandSourceStack> ctx, String msg) {
+        StaffLog.add(ctx.getSource().getTextName(), msg.replace("\n", " | "));
         ctx.getSource().sendSuccess(() -> Component.literal(msg), true);
         return 1;
     }
@@ -100,6 +102,12 @@ final class Staff {
         return switch (type) {
             case "doublecharge" -> "DOUBLE CHARGE";
             case "nocooldown" -> "NO COOLDOWNS";
+            case "chargerush" -> "CHARGE RUSH";
+            case "speedrush" -> "SPEED RUSH";
+            case "lowgravity" -> "LOW GRAVITY";
+            case "glowing" -> "GLOWING";
+            case "regenfest" -> "REGEN FEST";
+            case "nightvision" -> "NIGHT VISION";
             default -> "RANDOM POWERS";
         };
     }
@@ -108,6 +116,12 @@ final class Staff {
         return switch (type) {
             case "doublecharge" -> "Ultimate charge fills twice as fast.";
             case "nocooldown" -> "Abilities have no cooldown.";
+            case "chargerush" -> "Ultimate charge fills on its own, 2% every second.";
+            case "speedrush" -> "Everyone gets Speed II and Jump Boost II.";
+            case "lowgravity" -> "Everyone floats and jumps very high.";
+            case "glowing" -> "Everyone glows, nobody can hide.";
+            case "regenfest" -> "Everyone regenerates health.";
+            case "nightvision" -> "Everyone can see in the dark.";
             default -> "Everyone gets a new random power every minute.";
         };
     }
@@ -128,11 +142,61 @@ final class Staff {
         broadcast("The " + eventLabel(t) + " event is over.", ChatFormatting.RED);
     }
 
+    private static String lastFired = "";
+
+    /** Starts scheduled daily events. Times are server time. */
+    private static void schedulerTick(int t) {
+        if (t % 40 != 0 || PowerEngine.config.schedule.isEmpty()) return;
+        String hm = java.time.LocalTime.now().format(java.time.format.DateTimeFormatter.ofPattern("HH:mm"));
+        for (String entry : PowerEngine.config.schedule) {
+            String[] parts = entry.trim().split("\\s+");
+            if (parts.length < 3 || !parts[0].equals(hm)) continue;
+            String key = java.time.LocalDate.now() + " " + entry;
+            if (key.equals(lastFired)) continue;
+            lastFired = key;
+            try {
+                if (eventType == null) {
+                    startEvent(parts[1], Double.parseDouble(parts[2]));
+                    StaffLog.add("scheduler", "Started " + parts[1] + " for " + parts[2] + " min.");
+                }
+            } catch (Exception ignored) {
+                // bad entry, skip it
+            }
+        }
+    }
+
     static void tick(MinecraftServer s, int t) {
+        schedulerTick(t);
         if (eventType == null) return;
         if (System.currentTimeMillis() >= eventEndMs) {
             endEvent(true);
             return;
+        }
+        if (t % 100 == 0) {
+            switch (eventType) {
+                case "speedrush" -> {
+                    Fx.cmd("effect give @a minecraft:speed 8 1 true");
+                    Fx.cmd("effect give @a minecraft:jump_boost 8 1 true");
+                }
+                case "lowgravity" -> {
+                    Fx.cmd("effect give @a minecraft:jump_boost 8 4 true");
+                    Fx.cmd("effect give @a minecraft:slow_falling 8 0 true");
+                }
+                case "glowing" -> Fx.cmd("effect give @a minecraft:glowing 8 0 true");
+                case "regenfest" -> {
+                    Fx.cmd("effect give @a minecraft:regeneration 8 1 true");
+                    Fx.cmd("effect give @a minecraft:saturation 8 0 true");
+                }
+                case "nightvision" -> Fx.cmd("effect give @a minecraft:night_vision 15 0 true");
+                default -> { }
+            }
+        }
+        if (eventType.equals("chargerush") && t % 20 == 0) {
+            for (ServerPlayer p : online()) {
+                if (PowerEngine.powerOf(p) == null) continue;
+                PlayerData cd = PowerEngine.data(p);
+                cd.charge = Math.min(100, cd.charge + 2);
+            }
         }
         if (eventType.equals("nocooldown") && t % 5 == 0) {
             for (ServerPlayer p : online()) zeroCooldowns(PowerEngine.data(p));
@@ -521,12 +585,47 @@ final class Staff {
                 .then(Commands.literal("start").then(Commands.argument("type", StringArgumentType.word()).suggests(EVENT_NAMES)
                         .then(Commands.argument("minutes", DoubleArgumentType.doubleArg(0.5, 240)).executes(ctx -> {
                             String type = StringArgumentType.getString(ctx, "type").toLowerCase(Locale.ROOT);
-                            if (!type.equals("doublecharge") && !type.equals("nocooldown") && !type.equals("randompower")) {
-                                return fail(ctx, "Types: doublecharge, nocooldown, randompower.");
+                            if (!Arrays.asList(EVENT_TYPES).contains(type)) {
+                                return fail(ctx, "Types: " + String.join(", ", EVENT_TYPES) + ".");
                             }
                             startEvent(type, DoubleArgumentType.getDouble(ctx, "minutes"));
+                            StaffLog.add(ctx.getSource().getTextName(), "Started event " + type + " for " + DoubleArgumentType.getDouble(ctx, "minutes") + " min.");
                             return 1;
                         }))))
+                .then(Commands.literal("schedule")
+                        .then(Commands.literal("add").then(Commands.argument("time", StringArgumentType.word())
+                                .then(Commands.argument("type", StringArgumentType.word()).suggests(EVENT_NAMES)
+                                        .then(Commands.argument("minutes", DoubleArgumentType.doubleArg(0.5, 240)).executes(ctx -> {
+                                            String tm = StringArgumentType.getString(ctx, "time");
+                                            String ty = StringArgumentType.getString(ctx, "type").toLowerCase(Locale.ROOT);
+                                            if (!tm.matches("([01]?\\d|2[0-3]):[0-5]\\d")) return fail(ctx, "Time looks like 18:30 (24 hour, server time).");
+                                            if (!Arrays.asList(EVENT_TYPES).contains(ty)) return fail(ctx, "Types: " + String.join(", ", EVENT_TYPES) + ".");
+                                            if (tm.length() == 4) tm = "0" + tm;
+                                            double mn = DoubleArgumentType.getDouble(ctx, "minutes");
+                                            PowerEngine.config.schedule.add(tm + " " + ty + " " + mn);
+                                            PowerEngine.config.save();
+                                            return ok(ctx, "Scheduled " + ty + " every day at " + tm + " (server time) for " + mn + " minutes.");
+                                        })))))
+                        .then(Commands.literal("list").executes(ctx -> {
+                            String now = java.time.LocalTime.now().format(java.time.format.DateTimeFormatter.ofPattern("HH:mm"));
+                            StringBuilder sb = new StringBuilder("Server time is " + now + ". Scheduled events:");
+                            int i = 1;
+                            for (String e : PowerEngine.config.schedule) sb.append("\n").append(i++).append(". ").append(e);
+                            if (PowerEngine.config.schedule.isEmpty()) sb.append("\nnone");
+                            return ok(ctx, sb.toString());
+                        }))
+                        .then(Commands.literal("remove").then(Commands.argument("number", IntegerArgumentType.integer(1, 100)).executes(ctx -> {
+                            int k = IntegerArgumentType.getInteger(ctx, "number");
+                            if (k > PowerEngine.config.schedule.size()) return fail(ctx, "No entry " + k + ".");
+                            String gone = PowerEngine.config.schedule.remove(k - 1);
+                            PowerEngine.config.save();
+                            return ok(ctx, "Removed: " + gone);
+                        })))
+                        .then(Commands.literal("clear").executes(ctx -> {
+                            PowerEngine.config.schedule.clear();
+                            PowerEngine.config.save();
+                            return ok(ctx, "Cleared the schedule.");
+                        })))
                 .then(Commands.literal("stop").executes(ctx -> {
                     if (eventType == null) return fail(ctx, "No event is running.");
                     endEvent(false);
