@@ -54,7 +54,7 @@ public class Config {
     public boolean ultimateTitleCard = true;    // big title with the player and ultimate name for everyone nearby
     public boolean actionBarHud = true;
     public boolean effects = true;              // particles, flying rocks, sounds for abilities
-    public boolean hudIcons = true;             // needs the resource pack, turn off if you don't use it
+    public boolean hudIcons = false;             // needs the resource pack, turn off if you don't use it
 
     // /rerollall: which powers can be drawn (empty = every normal power) and the crafting recipes shown in /imperium
     public boolean blockSmithing = false; // staff switch: nobody can open smithing tables (stopgap against item bugs)

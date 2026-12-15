@@ -139,10 +139,18 @@ final class Fx {
         MinecraftServer s = PowerEngine.server;
         if (s == null) return;
         try {
-            s.getCommands().performPrefixedCommand(s.createCommandSourceStack().withSuppressedOutput(), c);
+            s.getCommands().performPrefixedCommand(s.createCommandSourceStack().withSuppressedOutput()
+                    .withCallback((ok, result) -> { if (!ok) cmdFailed(c); }), c);
+            if (cmdSeen++ < 3) PowersMod.LOGGER.info("fx command sent: {}", c);
         } catch (Exception e) {
             PowersMod.LOGGER.warn("fx command failed: {}", c, e);
         }
+    }
+
+    private static int cmdSeen = 0, cmdFails = 0;
+
+    private static void cmdFailed(String c) {
+        if (cmdFails++ < 8) PowersMod.LOGGER.warn("fx command did NOT run: {}", c);
     }
 
     static void sound(ServerLevel l, Vec3 v, String id, float vol, float pitch) {
