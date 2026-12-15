@@ -370,7 +370,7 @@ final class Staff {
             if (!on || prev == null || !p.isAlive() || p.isSpectator() || !isSpear(p.getMainHandItem())) continue;
             if (c.weaponCdExempt.contains(id.toString())) continue;
             double gain = Math.hypot(v.x, v.z) - Math.hypot(prev.x, prev.z);
-            if (gain < 0.35 || !p.swinging) continue;
+            if (gain < 0.35 || !Compat.isSwinging(p)) continue;
             long nowMs = System.currentTimeMillis();
             long[] w = weaponReady.computeIfAbsent(id, k -> new long[4]);
             if (w[1] > nowMs) {

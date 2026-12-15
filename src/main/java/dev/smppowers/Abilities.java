@@ -531,7 +531,7 @@ final class Abilities {
         ServerLevel level = Compat.level(target);
         // Hit first, then spawn the bolt. The bolt's own damage used to land first and start the
         // invulnerability window, which made our hit count for almost nothing.
-        target.invulnerableTime = 0;
+        Compat.clearIFrames(target);
         Compat.hurt(target, owner, damage);
         net.minecraft.world.entity.Entity bolt = null;
         try {

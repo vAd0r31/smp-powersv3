@@ -104,7 +104,7 @@ final class Compat {
         // Ability damage must land in full: clear the "just got hurt" timer (otherwise a hit that
         // comes right after another one is mostly ignored) and use magic damage credited to the
         // player, which armor does not shrink. Falls back to a normal player hit if it can't be found.
-        target.invulnerableTime = 0;
+        clearIFrames(target);
         net.minecraft.world.damagesource.DamageSource ds = null;
         try {
             if (!triedMagic) {
@@ -150,9 +150,48 @@ final class Compat {
         e.addEffect(new MobEffectInstance(effect, ticks, amplifier, true, false, true));
     }
 
+    // ---- reflection helpers (these fields are private / renamed in 26.x) ----
+    private static java.lang.reflect.Field findField(Class<?> c, String name) {
+        for (Class<?> k = c; k != null; k = k.getSuperclass()) {
+            try { java.lang.reflect.Field f = k.getDeclaredField(name); f.setAccessible(true); return f; } catch (Throwable ignored) {}
+        }
+        return null;
+    }
+    private static java.lang.reflect.Field fInvul, fHurtMarked, fSwinging;
+    private static boolean fInvulTried, fHurtTried, fSwingTried;
+
+    static void clearIFrames(Entity e) {
+        try {
+            if (!fInvulTried) { fInvulTried = true; fInvul = findField(Entity.class, "invulnerableTime"); }
+            if (fInvul != null) fInvul.setInt(e, 0);
+        } catch (Throwable ignored) {}
+    }
+
+    static boolean isSwinging(LivingEntity e) {
+        try {
+            if (!fSwingTried) { fSwingTried = true; fSwinging = findField(LivingEntity.class, "swinging"); }
+            if (fSwinging != null) return fSwinging.getBoolean(e);
+        } catch (Throwable ignored) {}
+        return true; // unknown: rely on the speed jump alone
+    }
+
+    static void syncMotion(Entity e) {
+        try {
+            if (!fHurtTried) { fHurtTried = true; fHurtMarked = findField(Entity.class, "hurtMarked"); }
+            if (fHurtMarked != null) { fHurtMarked.setBoolean(e, true); return; }
+        } catch (Throwable ignored) {}
+        if (e instanceof ServerPlayer sp) {
+            try {
+                Object pk = Class.forName("net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket")
+                        .getConstructor(Entity.class).newInstance(e);
+                sp.connection.send((net.minecraft.network.protocol.Packet<?>) pk);
+            } catch (Throwable ignored) {}
+        }
+    }
+
     static void push(Entity e, Vec3 velocity) {
         e.setDeltaMovement(velocity);
-        e.hurtMarked = true; // tells the client about the new velocity
+        syncMotion(e); // tells the client about the new velocity
     }
 
     static void ignite(Entity e, int seconds) {
