@@ -20,9 +20,11 @@ public class PowersMod implements ModInitializer {
 
     @Override
     public void onInitialize() {
+        LOGGER.info("SMP Powers v1.2.0 loaded (Imperium).");
         ServerLifecycleEvents.SERVER_STARTING.register(PowerEngine::start);
         ServerLifecycleEvents.SERVER_STOPPING.register(s -> PowerEngine.stop());
         ServerTickEvents.END_SERVER_TICK.register(PowerEngine::tick);
+        net.fabricmc.fabric.api.message.v1.ServerMessageEvents.ALLOW_CHAT_MESSAGE.register((message, sender, params) -> !StaffLog.muted(sender));
 
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> PowerEngine.onJoin(handler.getPlayer()));
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> PowerEngine.onLeave(handler.getPlayer()));
@@ -32,6 +34,15 @@ public class PowersMod implements ModInitializer {
         ServerLivingEntityEvents.AFTER_DEATH.register(PowerEngine::afterDeath);
 
         CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) -> PowerCommands.register(dispatcher));
+
+        net.fabricmc.fabric.api.event.player.UseBlockCallback.EVENT.register((player, world, hand, hit) -> {
+            if (PowerEngine.config != null && PowerEngine.config.blockSmithing && player instanceof ServerPlayer sp
+                    && world.getBlockState(hit.getBlockPos()).is(net.minecraft.world.level.block.Blocks.SMITHING_TABLE)) {
+                PowerEngine.tell(sp, "Smithing tables are turned off right now.", ChatFormatting.RED);
+                return InteractionResult.FAIL;
+            }
+            return InteractionResult.PASS;
+        });
 
         UseItemCallback.EVENT.register((player, world, hand) -> {
             if (!(player instanceof ServerPlayer sp)) return InteractionResult.PASS;
